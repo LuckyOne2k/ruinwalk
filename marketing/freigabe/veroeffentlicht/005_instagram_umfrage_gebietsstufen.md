@@ -4,13 +4,13 @@ titel: Umfrage-Post – Wie weit wagst du dich? (Gebietsstufen, Idee 11)
 kanal: instagram
 format: post
 geplant_fuer: nach 004 (Feed täglich 17:35 Uhr), Uhrzeit legt der geplante Lauf bzw. Pascal fest
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/005_umfrage_gebietsstufen.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-11-30 17:37 MEZ (16:37:57 UTC, autonom, instagram:18016147904766160)
+link: https://www.instagram.com/p/DgX2eJ1jQGc/
 ---
 
 ## Ziel

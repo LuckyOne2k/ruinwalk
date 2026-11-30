@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Umfrage 005 (Wie weit wagst du dich?)
 kanal: instagram
 format: story
 geplant_fuer: 2026-11-30, direkt nach 005 (Mo, Rhythmus „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/014_story_neu_im_feed_gebietsstufen.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-11-30 17:38 MEZ (16:38:11 UTC, autonom, instagram-story:17980696247933829)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17980696247933829)
 ---
 
 ## Ziel
