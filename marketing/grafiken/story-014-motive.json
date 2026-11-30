@@ -1,0 +1,6 @@
+[
+  { "datei": "014_story_neu_im_feed_gebietsstufen.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Neu im Feed · Umfrage", "titel": "Wie weit wagst du dich?",
+    "text": "Fünf Gebietsstufen. Deine Antwort gehört unter den Beitrag.",
+    "optionen": ["Randland – bleib nah dran", "Wildland – ein Stück hinaus", "Fernmark – weit draußen", "Ruinenreich – bis ganz ans Ende"] }
+]
