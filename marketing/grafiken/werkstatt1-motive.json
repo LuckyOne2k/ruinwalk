@@ -1,0 +1,11 @@
+[
+  { "datei": "015_werkstatt1_quest_jaeger.jpg", "format": "post", "layout": "screenshot", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Werkstatt #1", "titel": "Kein Bogen mehr nötig",
+    "text": "Die Quest „Jäger“ schaffst du jetzt mit deiner Startwaffe.",
+    "bild": "marketing/grafiken/screenshots/werkstatt1_quest_jaeger.png",
+    "unterschrift": "Echter Ausschnitt aus dem Quest-Fenster" },
+  { "datei": "016_story_frage_werkstatt.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_chars.jpg", "logo": true,
+    "kicker": "Werkstatt · Deine Meinung", "titel": "Was soll besser werden?",
+    "text": "Antworte mit A, B, C oder D unter dem neuen Beitrag.",
+    "optionen": ["Quests", "Herstellen", "Kämpfe gegen Bosse", "Klassen und Pfade"] }
+]
