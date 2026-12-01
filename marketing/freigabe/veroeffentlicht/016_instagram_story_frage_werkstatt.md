@@ -4,13 +4,13 @@ titel: Story – Frage an die Community: Was soll besser werden? (zu Werkstatt #
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-01, direkt nach 015 (Di, Rhythmus „Frage an die Community“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/016_story_frage_werkstatt.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-01 17:39 MEZ (16:39:51 UTC, autonom, instagram-story:17913876243318940)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17913876243318940)
 ---
 
 ## Ziel

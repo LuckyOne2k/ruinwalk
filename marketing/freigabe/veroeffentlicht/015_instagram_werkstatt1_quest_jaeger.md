@@ -4,13 +4,13 @@ titel: Einzelbild – Werkstatt #1: Quest „Jäger“ ohne Bogenzwang
 kanal: instagram
 format: post
 geplant_fuer: 2026-12-01 17:35 (Di, Serie Werkstatt)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/015_werkstatt1_quest_jaeger.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-01 17:39 MEZ (16:39:38 UTC, autonom, instagram:18122576695995526)
+link: https://www.instagram.com/p/DgabdfGDKjY/
 ---
 
 ## Ziel
