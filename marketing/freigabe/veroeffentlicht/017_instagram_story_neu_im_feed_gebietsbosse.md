@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Gebietsbosse (zu Beitrag 006)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-02, direkt nach 006 (Mi, Rhythmus „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/017_story_neu_im_feed_gebietsbosse.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-02 17:38 MEZ (16:38:18 UTC, autonom, instagram-story:18116288552149464)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18116288552149464)
 ---
 
 ## Ziel

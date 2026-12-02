@@ -1,0 +1,23 @@
+[
+  { "datei": "018_herstellen_axt.jpg", "format": "post", "layout": "klasse", "hintergrund": "assets/bg_chars.jpg",
+    "kicker": "Herstellen", "titel": "Aus Ast und Stein.",
+    "text": "Ohne Axt bleibt jeder Baum stehen. Also baust du dir eine.",
+    "figuren": [
+      { "bild": "items/axt.png", "name": "Holzfälleraxt" },
+      { "bild": "items/stock.png", "name": "3 × Stock" },
+      { "bild": "items/stein.png", "name": "2 × Kleiner Stein" },
+      { "bild": "items/ranke.png", "name": "2 × Ranke" }
+    ],
+    "chips": ["🪓 Holzfällen", "🌲 Baum → Holz"]
+  },
+  { "datei": "019_pfad_freitag_ritter.jpg", "format": "post", "layout": "klasse", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Pfad-Freitag #1", "titel": "Krieger → Ritter → Paladin → ???",
+    "text": "Der Schild-Pfad des Kriegers. Die dritte Stufe bleibt ein Geheimnis.",
+    "figuren": [
+      { "bild": "figs/paladin.png", "name": "Paladin · Level 30" },
+      { "bild": "figs/ritter.png", "name": "Ritter · Level 15" },
+      { "bild": "figs/krieger.png", "name": "Krieger · Level 5" }
+    ],
+    "chips": ["🛡️ Bollwerk", "✋ Heilige Hand", "❓ Verborgene Klasse"]
+  }
+]

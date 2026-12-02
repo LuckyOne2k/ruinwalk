@@ -15,3 +15,5 @@
 | 2026-11-30T16:38:11.034Z | autonom | 014_instagram_story_neu_im_feed_gebietsstufen.md | instagram-story:17980696247933829 |
 | 2026-12-01T16:39:38.584Z | autonom | 015_instagram_werkstatt1_quest_jaeger.md | instagram:18122576695995526 |
 | 2026-12-01T16:39:51.038Z | autonom | 016_instagram_story_frage_werkstatt.md | instagram-story:17913876243318940 |
+| 2026-12-02T16:38:06.475Z | autonom | 006_instagram_gebietsbosse.md | instagram:18115928228608355 |
+| 2026-12-02T16:38:18.591Z | autonom | 017_instagram_story_neu_im_feed_gebietsbosse.md | instagram-story:18116288552149464 |

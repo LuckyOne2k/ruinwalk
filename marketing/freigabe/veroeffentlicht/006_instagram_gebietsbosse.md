@@ -4,13 +4,13 @@ titel: Einzelbild – Gebietsbosse: Lies den Angriff (Ideen 12 + 13)
 kanal: instagram
 format: post
 geplant_fuer: nach 005 (Feed täglich 17:35 Uhr), Uhrzeit legt der geplante Lauf bzw. Pascal fest
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/006_gebietsbosse.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-02 17:38 MEZ (16:38:06 UTC, autonom, instagram:18115928228608355)
+link: https://www.instagram.com/p/DgdAE3kjlZU/
 ---
 
 ## Ziel
