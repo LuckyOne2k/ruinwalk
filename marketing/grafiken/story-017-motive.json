@@ -1,0 +1,35 @@
+[
+ {
+  "datei": "017_story_neu_im_feed_gebietsbosse.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_login.jpg",
+  "kicker": "Neu im Feed · Gebietsbosse",
+  "titel": "Welchen forderst du heraus?",
+  "text": "Fünf Gebietsbosse. Deine Antwort gehört unter den Beitrag.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_aschedrache.png",
+    "name": "Aschedrache"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_baumriese.png",
+    "name": "Uralter Baumriese"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_urmammut.png",
+    "name": "Urmammut"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_sumpfsaurier.png",
+    "name": "Sumpfsaurier"
+   }
+  ],
+  "chips": [
+   "🔥 Feuerodem",
+   "🌿 Wurzeln",
+   "🐘 Ansturm",
+   "☠️ Giftwolke"
+  ]
+ }
+]
