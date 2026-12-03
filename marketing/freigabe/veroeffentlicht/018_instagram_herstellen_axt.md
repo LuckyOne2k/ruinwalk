@@ -4,13 +4,13 @@ titel: Einzelbild – Aus Ast und Stein: die Holzfälleraxt (Do)
 kanal: instagram
 format: post
 geplant_fuer: 2026-12-03 (Do, Rhythmus „Einzelbild“), Feed 17:35
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/018_herstellen_axt.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-03 17:36 MEZ (16:36:55 UTC, autonom, instagram:17976303204192349)
+link: https://www.instagram.com/p/DgfkvJ8mEEK/
 ---
 
 ## Ziel

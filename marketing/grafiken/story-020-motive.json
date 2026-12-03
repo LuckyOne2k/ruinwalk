@@ -1,0 +1,18 @@
+[
+ {
+  "datei": "020_story_neu_im_feed_herstellen.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Neu im Feed · Herstellen",
+  "titel": "Was baust du dir zuerst?",
+  "text": "Axt für Holz, Spitzhacke für Erz. Deine Antwort gehört unter den Beitrag.",
+  "figuren": [
+   { "bild": "items/axt.png", "name": "Holzfälleraxt" },
+   { "bild": "items/holz.png", "name": "Holz" },
+   { "bild": "items/spitzhacke.png", "name": "Spitzhacke" },
+   { "bild": "items/eisenerz.png", "name": "Eisenerz" }
+  ],
+  "chips": ["🪓 Baum → Holz", "⛏️ Fels → Eisenerz"]
+ }
+]
