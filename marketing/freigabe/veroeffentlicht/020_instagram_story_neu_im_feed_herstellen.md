@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Herstellen (zu Beitrag 018)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-03, direkt nach 018 (Do, Rhythmus „Hinweis auf den Beitrag“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/020_story_neu_im_feed_herstellen.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-03 17:38 MEZ (16:38:07 UTC, autonom, instagram-story:18027558323714123)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18027558323714123)
 ---
 
 ## Ziel

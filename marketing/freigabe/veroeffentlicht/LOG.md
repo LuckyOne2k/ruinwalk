@@ -18,3 +18,4 @@
 | 2026-12-02T16:38:06.475Z | autonom | 006_instagram_gebietsbosse.md | instagram:18115928228608355 |
 | 2026-12-02T16:38:18.591Z | autonom | 017_instagram_story_neu_im_feed_gebietsbosse.md | instagram-story:18116288552149464 |
 | 2026-12-03T16:36:55.399Z | autonom | 018_instagram_herstellen_axt.md | instagram:17976303204192349 |
+| 2026-12-03T16:38:07.061Z | autonom | 020_instagram_story_neu_im_feed_herstellen.md | instagram-story:18027558323714123 |

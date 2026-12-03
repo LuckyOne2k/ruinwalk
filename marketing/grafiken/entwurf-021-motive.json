@@ -1,0 +1,17 @@
+[
+ {
+  "datei": "021_schmiederunen.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Verbessern",
+  "titel": "Bis +10. Wenn du dich traust.",
+  "text": "Die ersten drei Stufen gelingen immer. Danach wird jeder Schritt riskanter.",
+  "figuren": [
+   { "bild": "items/rune4.png", "name": "Legendäre Schmiederune" },
+   { "bild": "items/rune2.png", "name": "Seltene" },
+   { "bild": "items/rune0.png", "name": "Gewöhnliche" }
+  ],
+  "chips": ["📜 Runen erhöhen die Chance", "❌ Fehlschlag: Stufe bleibt"]
+ }
+]
