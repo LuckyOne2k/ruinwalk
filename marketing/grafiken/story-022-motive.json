@@ -1,0 +1,16 @@
+[
+ {
+  "datei": "022_story_schick_das_verbessern.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_login.jpg",
+  "kicker": "Neu im Feed · Verbessern",
+  "titel": "Wer setzt alles auf +10?",
+  "text": "Schick das jemandem, der nie aufhören kann. Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "items/rune4.png", "name": "Legendäre Schmiederune" },
+   { "bild": "items/rune1.png", "name": "Ungewöhnliche" }
+  ],
+  "chips": ["✅ Bis +3 gelingt es immer", "❌ Fehlschlag: Material weg"]
+ }
+]

@@ -4,13 +4,13 @@ titel: Einzelbild – Bis +10: Verbessern mit Schmiederunen
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr); Ersatz für Fr 04.12., falls 019 noch nicht entschieden ist
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/021_schmiederunen.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-04T16:36:39Z (17:36 MEZ)
+link: https://www.instagram.com/p/DgiJgf8D4cq/
 ---
 
 ## Ziel
