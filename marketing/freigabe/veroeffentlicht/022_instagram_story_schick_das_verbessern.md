@@ -4,13 +4,13 @@ titel: Story – Schick das jemandem: Verbessern (zu Beitrag 021)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-04, direkt nach 021 (Fr, Rhythmus „Schick das jemandem, der …“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/022_story_schick_das_verbessern.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-04 17:37 MEZ (16:37:58 UTC, autonom, instagram-story:17981078561935370)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17981078561935370)
 ---
 
 ## Ziel

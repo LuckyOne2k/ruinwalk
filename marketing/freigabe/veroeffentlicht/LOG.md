@@ -20,3 +20,4 @@
 | 2026-12-03T16:36:55.399Z | autonom | 018_instagram_herstellen_axt.md | instagram:17976303204192349 |
 | 2026-12-03T16:38:07.061Z | autonom | 020_instagram_story_neu_im_feed_herstellen.md | instagram-story:18027558323714123 |
 | 2026-12-04T16:36:42.785Z | autonom | 021_instagram_verbessern_schmiederunen.md | instagram:17931981003428588 |
+| 2026-12-04T16:37:58.434Z | autonom | 022_instagram_story_schick_das_verbessern.md | instagram-story:17981078561935370 |

@@ -1,0 +1,32 @@
+[
+ {
+  "datei": "023_kreatur_irrlicht.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Kreaturen · Ruinen & Sumpf",
+  "titel": "Das Irrlicht trifft aus der Ferne.",
+  "text": "Es wartet nicht, bis du nah genug bist. Mit Glück lässt es Geisterstaub zurück.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_irrlicht.png", "name": "Irrlicht" },
+   { "bild": "items/geist.png", "name": "Geisterstaub" }
+  ],
+  "chips": ["🎯 Fernangriff", "😡 Aggressiv", "🏚️ Ruinen · 💧 Sumpf"]
+ },
+ {
+  "datei": "024_kreaturen_tricks.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Kreaturen",
+  "titel": "Vier Kreaturen, vier Tricks.",
+  "text": "Gift, Panzer, Diebstahl oder Flucht. Schau genau hin, bevor du zuschlägst.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_goblin.png", "name": "Goblin" },
+   { "bild": "marketing/grafiken/sprites/m_waldspinne.png", "name": "Waldspinne" },
+   { "bild": "marketing/grafiken/sprites/m_kaefer.png", "name": "Riesenkäfer" },
+   { "bild": "marketing/grafiken/sprites/m_hase.png", "name": "Feldhase" }
+  ],
+  "chips": ["🪙 Diebstahl", "☠️ Gift", "🛡️ Panzer", "💨 Scheu"]
+ }
+]
