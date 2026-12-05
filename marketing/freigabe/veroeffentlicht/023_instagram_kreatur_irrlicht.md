@@ -4,13 +4,13 @@ titel: Einzelbild – Kreaturen: Das Irrlicht
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind
-status: entwurf
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/023_kreatur_irrlicht.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-05 17:36 MEZ (16:36:25 UTC), instagram:18157270687463470
+link: https://www.instagram.com/p/DgkuRjgjEO6/
 ---
 
 ## Ziel

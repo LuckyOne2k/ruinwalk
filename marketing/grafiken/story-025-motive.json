@@ -1,0 +1,15 @@
+[
+ {
+  "datei": "025_story_neu_im_feed_irrlicht.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_login.jpg",
+  "kicker": "Neu im Feed · Kreaturen",
+  "titel": "Das Irrlicht wartet nicht.",
+  "text": "Es greift aus der Ferne an. Welche Kreatur willst du als Nächstes sehen? Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_irrlicht.png", "name": "Irrlicht" }
+  ],
+  "chips": ["🎯 Fernangriff", "🏚️ Ruinen · 💧 Sumpf"]
+ }
+]
