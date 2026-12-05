@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Das Irrlicht (zu Beitrag 023)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-05, direkt nach 023 (Sa, Rhythmus „Neu im Feed: …“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/025_story_neu_im_feed_irrlicht.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-05 17:37 MEZ (16:37:22 UTC, autonom, instagram-story:18089570360535303)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18089570360535303)
 ---
 
 ## Ziel

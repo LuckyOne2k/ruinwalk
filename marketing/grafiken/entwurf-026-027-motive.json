@@ -1,0 +1,31 @@
+[
+ {
+  "datei": "026_kreatur_kristallhirsch.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Kreaturen · Wald & Fels",
+  "titel": "Der Kristallhirsch kämpft nicht.",
+  "text": "Er rennt davon, sobald du näher kommst. Wer ihn einholt, findet Kristallsplitter.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_kristallhirsch.png", "name": "Kristallhirsch" },
+   { "bild": "items/kristall.png", "name": "Kristallsplitter" }
+  ],
+  "chips": ["💜 Selten", "💨 Scheu", "🌲 Wald · ⛰️ Fels"]
+ },
+ {
+  "datei": "027_kreatur_sumpfhexe.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Kreaturen · Sumpf & Wasser",
+  "titel": "Die Sumpfhexe heilt sich selbst.",
+  "text": "Angeschlagen flickt sie sich zwischendurch wieder zusammen. Zurück bleiben Heilkraut und Geisterstaub.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_sumpfhexe.png", "name": "Sumpfhexe" },
+   { "bild": "items/kraut.png", "name": "Heilkraut" },
+   { "bild": "items/geist.png", "name": "Geisterstaub" }
+  ],
+  "chips": ["💜 Selten", "💚 Regeneration", "😡 Aggressiv"]
+ }
+]
