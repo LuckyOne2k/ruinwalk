@@ -4,7 +4,7 @@ titel: Einzelbild – Kreaturen: Vier Kreaturen, vier Tricks
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/024_kreaturen_tricks.jpg
@@ -17,7 +17,7 @@ link:
 Kommentare und Speichern: zeigen, dass Monster unterschiedliche Fähigkeiten haben (Spieltiefe), Frage an die Community. Nur exportierte Monster-Sprites, keine Screenshots (Vorgabe Hauptsitzung bis Entscheidung Pascal).
 
 ## Faktenprüfung
-- Goblin stiehlt Münzen und flieht → `index.html` `MOBS.goblin` `ab:'dieb'`, `ABIL.dieb` „Diebstahl – Stiehlt Münzen und flieht.“ → live (geprüft 04.12.2026)
+- Goblin stiehlt Münzen und flieht → `index.html` `MOBS.goblin` `ab:'dieb'`, `ABIL.dieb` „Diebstahl – Stiehlt Münzen und flieht.“ → live (geprüft 04.12.2026, erneut 07.12.2026: index.html Z. 321–340, HAB Z. 319)
 - Waldspinne vergiftet → `MOBS.waldspinne` `ab:'gift'`, `ABIL.gift` „Gift – Vergiftet dich: Schaden über Zeit.“ → live
 - Riesenkäfer hat einen Panzer und nimmt weniger Schaden → `MOBS.kaefer` `n:'Riesenkäfer'`, `ab:'panzer'`, `ABIL.panzer` „Panzer – Nimmt 35 % weniger Schaden.“ → live. Prozentzahl nicht genannt.
 - Feldhase rennt davon → `MOBS.hase` `n:'Feldhase'`, `ab:'flucht'`, `ABIL.flucht` „Scheu – Rennt vor dir davon.“ → live
