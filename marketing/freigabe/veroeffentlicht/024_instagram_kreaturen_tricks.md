@@ -4,13 +4,13 @@ titel: Einzelbild – Kreaturen: Vier Kreaturen, vier Tricks
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/024_kreaturen_tricks.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-07 17:36 MEZ (16:36:41 UTC), instagram:17960974077295991
+link: https://www.instagram.com/p/Dgp35XsEQ1s/
 ---
 
 ## Ziel

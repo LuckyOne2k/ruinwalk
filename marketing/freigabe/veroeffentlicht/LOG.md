@@ -23,3 +23,4 @@
 | 2026-12-04T16:37:58.434Z | autonom | 022_instagram_story_schick_das_verbessern.md | instagram-story:17981078561935370 |
 | 2026-12-05T16:36:28.628Z | autonom | 023_instagram_kreatur_irrlicht.md | instagram:18157270687463470 |
 | 2026-12-05T16:37:22.990Z | autonom | 025_instagram_story_neu_im_feed_irrlicht.md | instagram-story:18089570360535303 |
+| 2026-12-07T16:36:45.053Z | autonom | 024_instagram_kreaturen_tricks.md | instagram:17960974077295991 |
