@@ -3,7 +3,7 @@ id: 019
 titel: Einzelbild – Pfad-Freitag #1: Krieger → Ritter → Paladin → ??? (Fr)
 kanal: instagram
 format: post
-geplant_fuer: 2026-12-04 (Fr, Serie „Pfad-Freitag“), Feed 17:35
+geplant_fuer: 2026-12-11 (Fr, Serie „Pfad-Freitag“), Feed 17:35
 status: entwurf
 freigegeben_von:
 freigegeben_am:
