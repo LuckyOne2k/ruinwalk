@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Vier Kreaturen, vier Tricks (zu Beitrag 024)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-07, direkt nach 024 (Mo, Rhythmus „Neu im Feed: …“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/028_story_neu_im_feed_kreaturen_tricks.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-07 17:37 MEZ (16:37:52 UTC, autonom, instagram-story:18185486269440448)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18185486269440448)
 ---
 
 ## Ziel

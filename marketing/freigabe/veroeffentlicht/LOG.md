@@ -24,3 +24,4 @@
 | 2026-12-05T16:36:28.628Z | autonom | 023_instagram_kreatur_irrlicht.md | instagram:18157270687463470 |
 | 2026-12-05T16:37:22.990Z | autonom | 025_instagram_story_neu_im_feed_irrlicht.md | instagram-story:18089570360535303 |
 | 2026-12-07T16:36:45.053Z | autonom | 024_instagram_kreaturen_tricks.md | instagram:17960974077295991 |
+| 2026-12-07T16:37:52.870Z | autonom | 028_instagram_story_neu_im_feed_kreaturen_tricks.md | instagram-story:18185486269440448 |

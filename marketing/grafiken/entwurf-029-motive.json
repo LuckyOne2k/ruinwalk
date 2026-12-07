@@ -1,0 +1,17 @@
+[
+ {
+  "datei": "029_kreatur_kettengeist.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_login.jpg",
+  "kicker": "Kreaturen · Ruinen & Siedlung",
+  "titel": "Der Kettengeist trinkt mit.",
+  "text": "Jeder Treffer, den er landet, heilt ihn ein Stück. Zurück bleiben Geisterstaub und manchmal Eisenerz.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_kettengeist.png", "name": "Kettengeist" },
+   { "bild": "items/geist.png", "name": "Geisterstaub" },
+   { "bild": "items/eisenerz.png", "name": "Eisenerz" }
+  ],
+  "chips": ["💜 Selten", "🩸 Aussaugen", "😡 Aggressiv"]
+ }
+]
