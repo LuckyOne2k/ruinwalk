@@ -4,13 +4,13 @@ titel: Story – Frage an die Community: Kristallhirsch jagen oder ziehen lassen
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-08, direkt nach 026 (Di, Rhythmus „Frage an die Community“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/030_story_frage_kristallhirsch.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-08 17:37 MEZ (16:37:19 UTC, autonom, instagram-story:18121669370325919)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18121669370325919)
 ---
 
 ## Ziel

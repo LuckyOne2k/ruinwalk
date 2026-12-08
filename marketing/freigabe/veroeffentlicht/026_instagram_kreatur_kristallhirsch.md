@@ -4,13 +4,13 @@ titel: Einzelbild – Kreaturen: Der Kristallhirsch
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind (nicht Sonntag 06.12., Pausentag)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/026_kreatur_kristallhirsch.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-08 17:37 MEZ (16:37:07 UTC, autonom, instagram:18041537129654470)
+link: https://www.instagram.com/p/Dgscu3_jsKD/
 ---
 
 ## Ziel

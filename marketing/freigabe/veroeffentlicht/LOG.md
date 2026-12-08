@@ -25,3 +25,5 @@
 | 2026-12-05T16:37:22.990Z | autonom | 025_instagram_story_neu_im_feed_irrlicht.md | instagram-story:18089570360535303 |
 | 2026-12-07T16:36:45.053Z | autonom | 024_instagram_kreaturen_tricks.md | instagram:17960974077295991 |
 | 2026-12-07T16:37:52.870Z | autonom | 028_instagram_story_neu_im_feed_kreaturen_tricks.md | instagram-story:18185486269440448 |
+| 2026-12-08T16:37:07.083Z | autonom | 026_instagram_kreatur_kristallhirsch.md | instagram:18041537129654470 |
+| 2026-12-08T16:37:19.014Z | autonom | 030_instagram_story_frage_kristallhirsch.md | instagram-story:18121669370325919 |
