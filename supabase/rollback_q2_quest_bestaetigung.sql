@@ -15,6 +15,11 @@ begin
   if to_regprocedure('public.quest_nach_speichern(uuid,jsonb)') is null then
     raise exception 'Rollback Q2: Q2 ist nicht eingespielt. Nichts geändert.';
   end if;
+  -- Ist Paket 3b (Q3) eingespielt, zuerst supabase/rollback_q3_quest_abschluss.sql: sonst blieben Aktivierung und Abschluss mit eingefrorenen
+  -- bestätigten Werten stehen (Startstände ohne Fortschritt). Abbruch vor jeder Änderung.
+  if to_regprocedure('public.quest_complete(uuid,text,text)') is not null then
+    raise exception 'Rollback Q2: Q3 ist eingespielt – zuerst supabase/rollback_q3_quest_abschluss.sql. Nichts geändert.';
+  end if;
 end $pruef$;
 -- zuerst save_character (B4-Fassung, ruft quest_nach_speichern nicht mehr auf), dann die Q2-Funktionen entfernen
 create or replace function public.save_character(p_id uuid, p_expected_version int, p_data jsonb)

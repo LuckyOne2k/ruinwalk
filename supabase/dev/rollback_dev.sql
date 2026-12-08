@@ -66,7 +66,7 @@ end $$;
 -- Manifest in einer Zwischentabelle (nur in dieser Transaktion, verschwindet beim Ende). Neuerzeugung: node server/instance/tests/rollback-manifest.mjs;
 -- installation.mjs wird rot, solange das Manifest nicht zum installierten Stand passt.
 -- Umfang: rwi (18 Tabellen mit Spaltenfingerabdruck, 67 Funktionen mit Signatur und Fingerabdruck aus Sprache, Rückgabetyp, SECURITY, Volatilität, search_path,
--- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 61 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen; Quest Paket 3a: 5 Funktionen). Jede Abweichung (zusätzlich ODER
+-- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 67 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen; Quest Paket 3a: 5 Funktionen; Quest Paket 3b: 6 Funktionen). Jede Abweichung (zusätzlich ODER
 -- verändert/ersetzt) bricht ab. Nicht abgedeckt: von Hand ergänzte Constraints, Kommentare, Standardwerte, ACLs, Eigentümer.
 create temp table rw_manifest(kind text not null, entry text not null) on commit drop;
 insert into rw_manifest(kind, entry) values
@@ -196,12 +196,18 @@ insert into rw_manifest(kind, entry) values
     ('pfn','npc_defs_guard()=18cc1bb8bbf4b958292f49d1a4dac5a2'),
     ('pfn','purge_account_backups(p_account uuid)=a4f611ba71935c9b7c0d0a95d389f3fa'),
     ('pfn','purge_expired_backups()=3fdff8cca7857bfa7746bf4e8580f783'),
+    ('pfn','quest_aktivieren(p_character uuid)=ad1a672923c8fc76d05ce15778c498a5'),
+    ('pfn','quest_belohnung_grenzen()=0184c5972ba9623dc8519aea7a3c66fd'),
+    ('pfn','quest_belohnung_ok(p_bereich text, p jsonb)=b5a70a46f9e20cc0694bec952eb575fe'),
+    ('pfn','quest_belohnung_stufe(p jsonb, p_stufe integer)=1ee35155ad4bbf44a6f473d50cc4d4d5'),
     ('pfn','quest_bereich(p_key text)=f79630895a253b52b7a6879b35436251'),
     ('pfn','quest_clientwert(p_data jsonb, p_key text)=3bc6dfecbed616a6ecfc047580862eeb'),
+    ('pfn','quest_complete(p_character uuid, p_quest_key text, p_inst_key text)=7bdaa60c96460fa657cdf4c3cfab2fe2'),
     ('pfn','quest_defs_guard()=56e4b5c818b39be8f5745b44bdf4e27c'),
     ('pfn','quest_inst_datum(p_inst text)=57f0cff5adc8ed9fcba2a9df803f7b17'),
     ('pfn','quest_inst_ok(p_key text, p_inst text)=f247df465f3e94da3757b5748b6c1328'),
     ('pfn','quest_level_sekunden(p_level integer)=42636c2de4772d6bf5982b887e52fe66'),
+    ('pfn','quest_menge(p_ziele jsonb, p_stufe integer)=3ebee3ec5481d3b877add84f937bdb3a'),
     ('pfn','quest_nach_speichern(p_id uuid, p_data jsonb)=b108de7572f8be15da1993492b285b32'),
     ('pfn','quest_periode_datum(p_typ text, p_t timestamp with time zone)=ca384038a70e0c5070ded020923d5b5f'),
     ('pfn','quest_periode_start(p_datum date)=cee7965cceaf41267bd5b7747d7dc3ff'),

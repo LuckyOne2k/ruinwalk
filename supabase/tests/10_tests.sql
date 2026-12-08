@@ -501,7 +501,7 @@ select tap.as_admin();
 select tap.is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity),0::bigint,'RLS ist auf allen Tabellen in public aktiv');
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and not coalesce(p.proconfig::text,'') like '%search_path%'),0::bigint,'Jede SECURITY-DEFINER-Funktion hat einen festen search_path');
 select tap.is((select string_agg(p.proname,',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon',p.oid,'execute')),'username_available','Anonym darf nur username_available aufrufen');
-select tap.is((select string_agg(p.proname,',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')),'create_character,delete_account,delete_character,list_characters,move_character,quest_state,save_character,touch_login,username_available','Angemeldete Nutzer dürfen nur die vorgesehenen Funktionen aufrufen');
+select tap.is((select string_agg(p.proname,',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')),'create_character,delete_account,delete_character,list_characters,move_character,quest_aktivieren,quest_complete,quest_state,save_character,touch_login,username_available','Angemeldete Nutzer dürfen nur die vorgesehenen Funktionen aufrufen');
 select tap.is((select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') and privilege_type<>'SELECT'),0::bigint,'Clients haben nirgends INSERT/UPDATE/DELETE-Rechte');
 select tap.is((select count(*) from information_schema.role_table_grants where table_schema='public' and grantee='anon'),0::bigint,'Anonym hat keine Tabellenrechte');
 select tap.is((select count(*) from pg_policies where schemaname='public' and cmd in ('INSERT','UPDATE','DELETE','ALL')),0::bigint,'Es gibt keine schreibenden RLS-Policies für Clients');
@@ -873,10 +873,11 @@ select tap.ok((select position('quest_rotation_sichern(''tag''' in prosrc) > 0
               'quest_state: Rotation -> Profil (key share) -> Charakter (key share), keine Beratungssperre, keine Zeilensperre zum Schreiben');
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like any(array['quest%','character_quests_guard','character_confirmed_guard','npc_defs_guard'])
                 and p.proname not in ('quest_bereich','quest_ziele_ok','quest_inst_ok','quest_inst_datum','quest_zaehler_ok','quest_periode_datum','quest_periode_start','quest_stufe','quest_rotation_wahl',
-                                      'quest_zeit_ok','quest_raten','quest_level_sekunden','quest_clientwert')   -- reine Rechenfunktionen ohne Tabellenzugriff (Paket 3a)
+                                      'quest_zeit_ok','quest_raten','quest_level_sekunden','quest_clientwert',   -- reine Rechenfunktionen ohne Tabellenzugriff (Paket 3a)
+                                      'quest_belohnung_grenzen','quest_belohnung_ok','quest_belohnung_stufe','quest_menge')   -- (Paket 3b)
                 and not (p.prosecdef and p.proconfig::text like '%search_path=public, pg_temp%')),0::bigint,'Quest-Funktionen mit Rechten: SECURITY DEFINER mit festem search_path');
-select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'quest%' and p.proname <> 'quest_state'
-                and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('anon',p.oid,'execute'))),0::bigint,'Nur quest_state ist für Clients ausführbar');
+select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'quest%' and p.proname not in ('quest_state','quest_aktivieren','quest_complete')
+                and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('anon',p.oid,'execute'))),0::bigint,'Nur quest_state, quest_aktivieren und quest_complete (Paket 3b) sind für Clients ausführbar');
 select tap.is((select string_agg(conname||':'||confdeltype::text, ',' order by conname) from pg_constraint where contype='f' and conrelid in ('public.character_confirmed'::regclass,'public.character_quests'::regclass,'public.quest_rewards'::regclass,'public.quest_audit'::regclass) and confrelid in ('public.characters'::regclass,'public.character_quests'::regclass)),
               'character_confirmed_character_id_fkey:c,character_quests_character_id_fkey:c,quest_audit_character_id_fkey:c,quest_rewards_character_id_quest_key_inst_key_fkey:c','Kaskade beim Löschen: Charakter -> bestätigte Werte, Questzeilen -> Gutschriften, Protokoll');
 
@@ -1234,5 +1235,294 @@ select tap.as_admin();
 delete from auth.users where id in ('a2100000-0000-0000-0000-0000000000a1','a2100000-0000-0000-0000-0000000000b2','a2100000-0000-0000-0000-0000000000c3');
 select tap.is((select count(*) from public.character_confirmed where character_id::text like 'c2100000%')+(select count(*) from public.quest_audit where character_id::text like 'c2100000%'),0::bigint,
               'Konto löschen entfernt bestätigte Werte und Protokolleinträge (Kaskade)');
+
+-- ===== 22. Quests – Paket 3b: Aktivieren und Abschließen (quest_aktivieren, quest_complete, Belohnungsregel; docs/QUEST_PAKET3B_BERICHT.md) =====
+-- Die aktuelle Tages-/Wochenrotation wird im Testgerüst (Superuser, session_replication_role) durch bekannte Testvorlagen ersetzt; abgelaufene Perioden
+-- entstehen als Questzeilen mit vergangenem Datum (vom Server angelegt). Bestätigte Werte setzt das Testgerüst direkt (Server), nie der Client.
+select tap.as_admin();
+create schema t22; grant usage on schema t22 to public;
+create function t22.rotation_setzen(p_typ text, p_keys text[], p_vers int[]) returns void language plpgsql security definer as $$
+declare d date := public.quest_periode_datum(p_typ, clock_timestamp());
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  delete from public.quest_rotation where periode_typ = p_typ and periode_datum = d;
+  insert into public.quest_rotation(periode_typ, periode_datum, quest_keys, versionen) values (p_typ, d, p_keys, p_vers);
+  perform set_config('session_replication_role', 'origin', true);
+end $$;
+create function t22.inst(p_typ text) returns text language sql security definer as $$
+  select case p_typ when 'tag' then 'd:' else 'w:' end || to_char(public.quest_periode_datum(p_typ, clock_timestamp()), 'YYYY-MM-DD') $$;
+create function t22.zaehler(p_c uuid, p_z jsonb) returns void language sql security definer as $$
+  update public.character_confirmed set zaehler = zaehler || p_z where character_id = p_c $$;
+grant execute on all functions in schema t22 to public;
+
+-- 22a. Belohnungsregel (Konstanten rw-gamedesign 08.12.2026), Auflösung je Stufe, Zielmengen
+select tap.ok(public.quest_belohnung_grenzen() @> '{"tag":{"xp":[140,300,500,740,980],"kupfer":[200,400,900,1400,2000]},"woche":{"xp":[560,1200,2000,2960,3920],"kupfer":[700,1700,3600,5500,8000]},
+                "story":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},"pruefung":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},
+                "event":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},"neben":{"xp":[70,150,250,370,490],"kupfer":[87,212,450,700,1050]},
+                "items":{"trank":5,"rune0":2},"items_tag":{"trank":3},"items_arten":3}'
+              and (select count(*) from jsonb_object_keys(public.quest_belohnung_grenzen()->'items')) = 17
+              and (select bool_and((public.quest_belohnung_grenzen()->'items'->>k)::int = 10) from unnest(array['stock','stein','ranke','holz','kraut','eisenerz','fell','kaefer','hauer','gift','knochen','haut','geist','horn','feder']) k),
+              'Belohnungsgrenzen: xp/kupfer je Bereich und Stufe, neben = ¼ Story, trank 5 (Tag 3), rune0 2, 15 Grundmaterialien je 10');
+select tap.ok(public.quest_belohnung_ok('tag','{}') and public.quest_belohnung_ok('story','{}') and public.quest_belohnung_ok('tag','{"xp":140,"kupfer":200}')
+              and public.quest_belohnung_ok('tag','{"xp":[140,300,500,740,980],"kupfer":[200,400,900,1400,2000]}')
+              and public.quest_belohnung_ok('woche','{"xp":[560,1200,2000,2960,3920],"kupfer":[700,1700,3600,5500,8000],"items":{"trank":5,"rune0":2,"holz":10}}')
+              and public.quest_belohnung_ok('event','{"xp":[0,0,0,0,1960]}') and public.quest_belohnung_ok('pruefung','{"kupfer":[350,850,1800,2800,4200]}')
+              and public.quest_belohnung_ok('neben','{"xp":70,"kupfer":87}') and public.quest_belohnung_ok('neben','{"xp":[70,150,250,370,490],"kupfer":[87,212,450,700,1050]}')
+              and public.quest_belohnung_ok('tag','{"items":{"trank":3,"stock":10,"feder":1}}'),
+              'Belohnungsregel: gültige Belohnungen (leer, Einzelwert, Stufenliste, Gegenstände an der Grenze) werden angenommen');
+select tap.ok(not public.quest_belohnung_ok('tag','{"xp":141}') and not public.quest_belohnung_ok('tag','{"kupfer":201}') and not public.quest_belohnung_ok('tag','{"xp":300}')
+              and not public.quest_belohnung_ok('tag','{"xp":[140,300,500,740,981]}') and not public.quest_belohnung_ok('woche','{"kupfer":[700,1700,3600,5500,8001]}')
+              and not public.quest_belohnung_ok('tag','{"xp":[140,300,500,740]}') and not public.quest_belohnung_ok('tag','{"xp":[1,2,3,4,5,6]}')
+              and not public.quest_belohnung_ok('neben','{"xp":71}') and not public.quest_belohnung_ok('neben','{"kupfer":[87,213,450,700,1050]}')
+              and not public.quest_belohnung_ok('story','{"xp":281}') and not public.quest_belohnung_ok('event','{"xp":[280,600,1000,1480,1961]}'),
+              'Belohnungsregel: Überschreitung je Bereich und Stufe abgelehnt; Einzelwert muss die Grenze der kleinsten Stufe einhalten; Stufenliste genau 5 Werte');
+select tap.ok(not public.quest_belohnung_ok('tag','{"items":{"trank":4}}') and public.quest_belohnung_ok('woche','{"items":{"trank":5}}') and not public.quest_belohnung_ok('woche','{"items":{"trank":6}}')
+              and not public.quest_belohnung_ok('story','{"items":{"rune0":3}}') and not public.quest_belohnung_ok('story','{"items":{"stock":11}}')
+              and not public.quest_belohnung_ok('story','{"items":{"stock":1,"stein":1,"holz":1,"feder":1}}') and not public.quest_belohnung_ok('story','{"items":{"rune1":1}}')
+              and not public.quest_belohnung_ok('story','{"items":{"trank":0}}') and not public.quest_belohnung_ok('story','{"items":{"trank":1.5}}') and not public.quest_belohnung_ok('story','{"items":[1]}')
+              and not public.quest_belohnung_ok('story','{"items":{"drachenschuppe":1}}') and not public.quest_belohnung_ok('story','{"items":{"axt|schwer|x":1}}'),
+              'Belohnungsregel: Gegenstände nur aus der Liste, mit Höchstmenge (trank Tag 3 / sonst 5, rune0 2, Material 10), höchstens 3 Arten');
+select tap.ok(not public.quest_belohnung_ok('tag','{"gold":1}') and not public.quest_belohnung_ok('tag','{"xp":"100"}') and not public.quest_belohnung_ok('tag','{"xp":-1}')
+              and not public.quest_belohnung_ok('tag','{"xp":1.5}') and not public.quest_belohnung_ok('tag','{"xp":10.0}') and public.quest_belohnung_ok('tag','{"xp":1e2}') and not public.quest_belohnung_ok('tag','{"xp":null}')
+              and not public.quest_belohnung_ok('tag','{"xp":[1,2,"x",4,5]}') and not public.quest_belohnung_ok('tag','[]') and not public.quest_belohnung_ok(null,'{}')
+              and not public.quest_belohnung_ok('items','{}') and not public.quest_belohnung_ok('tag',null) and not public.quest_belohnung_ok('tag','{"xp":{"a":1}}'),
+              'Belohnungsregel: andere Schlüssel, Text, negativ, Kommazahl (auch 10.0), null, falsche Form und unbekannter Bereich abgelehnt (ohne Fehler); 1e2 ist in jsonb die ganze Zahl 100');
+select tap.ok(not public.quest_belohnung_ok('items_tag','{"xp":999999}') and not public.quest_belohnung_ok('items_arten','{"kupfer":5}') and not public.quest_belohnung_ok('items_tag','{}')
+              and not public.quest_belohnung_ok('items','{"xp":1}') and not public.quest_belohnung_ok('gilde','{"xp":1}') and not public.quest_belohnung_ok('TAG','{}'),
+              'Belohnungsregel: nur Questbereiche (tag, woche, story, pruefung, event, neben); interne Grenzschlüssel (items, items_tag, items_arten) und andere Werte abgelehnt');
+select tap.throws($$insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('tg:t22_zu_viel',1,'tag','[{"typ":"kills","basis":1}]','{"xp":[140,300,500,740,981]}')$$,
+                  'quest_defs_belohnung','Tabellenregel: Katalogzeile mit zu hoher Belohnung (Stufe 5) wird abgelehnt');
+select tap.throws($$insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('nb:t22_zu_viel',1,'neben','[{"typ":"kills","basis":1}]','{"items":{"rune1":1}}')$$,
+                  'quest_defs_belohnung','Tabellenregel: nicht erlaubter Gegenstand wird abgelehnt');
+select tap.is(public.quest_belohnung_stufe('{"xp":[100,200,300,400,500],"kupfer":150,"items":{"trank":2}}',2),'{"xp":200,"kupfer":150,"items":{"trank":2}}'::jsonb,'Gutschrift: Stufenliste für die festgeschriebene Stufe aufgelöst, Einzelwerte und Gegenstände unverändert');
+select tap.is(public.quest_belohnung_stufe('{}',5),'{}'::jsonb,'Gutschrift: leere Belohnung bleibt leer');
+select tap.is(public.quest_menge('[{"typ":"kills","basis":5,"faktor":[1,1.5,2,3,4]},{"typ":"col.stock","basis":3},{"typ":"walk","basis":1,"faktor":[0.1,0.1,0.1,0.1,0.1]}]',2),
+              '{"kills":8,"col.stock":3,"walk":1}'::jsonb,'Zielmenge: basis × faktor[Stufe] aufgerundet, ohne faktor = basis, mindestens 1');
+select tap.is(public.quest_menge('[{"typ":"kills","basis":5},{"typ":"kills","basis":7}]',1),'{"kills":7}'::jsonb,'Zielmenge: mehrere Ziele auf demselben Zähler -> das größte');
+
+-- Testvorlagen, aktuelle Rotation, Konten und Charaktere
+insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values
+ ('tg:t22_a',1,'tag','[{"typ":"kills","basis":5,"faktor":[1,2,3,4,5]}]','{"xp":[100,200,300,400,500],"kupfer":150,"items":{"trank":2}}'),
+ ('tg:t22_b',1,'tag','[{"typ":"col.stock","basis":10}]','{"xp":50}'),
+ ('wo:t22_w',1,'woche','[{"typ":"walk","basis":1000,"faktor":[1,1.5,2,2.5,3]},{"typ":"kt.boss","basis":1}]','{"kupfer":[500,1000,2000,3000,4000]}');
+select t22.rotation_setzen('tag', '{tg:t22_a,tg:t22_b}', '{1,1}');
+select t22.rotation_setzen('woche', '{wo:t22_w}', '{1}');
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
+ ('a2200000-0000-0000-0000-0000000000a1','q22a@test.de','{"username":"Q22_A"}',now()),
+ ('a2200000-0000-0000-0000-0000000000b2','q22b@test.de','{"username":"Q22_B"}',now());
+insert into public.account_entitlements(account_id,entitlement_type,status) values ('a2200000-0000-0000-0000-0000000000a1','third_character_slot','active');
+insert into public.characters(character_id,account_id,slot_number,character_name,level,character_data) values
+ ('c2200000-0000-0000-0000-0000000000a1','a2200000-0000-0000-0000-0000000000a1',1,'Q22Held',49,'{"lv":49,"stats":{"kills":99999,"walk":999999,"col":{"stock":9999}}}'),
+ ('c2200000-0000-0000-0000-0000000000a2','a2200000-0000-0000-0000-0000000000a1',2,'Q22Neu',30,'{"lv":30}'),
+ ('c2200000-0000-0000-0000-0000000000a3','a2200000-0000-0000-0000-0000000000a1',3,'Q22Platz3',10,'{"lv":10}'),
+ ('c2200000-0000-0000-0000-0000000000b1','a2200000-0000-0000-0000-0000000000b2',1,'Q22Fremd',10,'{"lv":10}'),
+ ('c2200000-0000-0000-0000-0000000000b2','a2200000-0000-0000-0000-0000000000b2',2,'Q22Test',10,'{"lv":10,"test":true}');
+update public.account_entitlements set status='refunded' where account_id='a2200000-0000-0000-0000-0000000000a1';
+insert into public.character_confirmed(character_id,level,zaehler) values
+ ('c2200000-0000-0000-0000-0000000000a1',10,'{"kills":100,"col.stock":20,"walk":5000,"kt.boss":2}'),
+ ('c2200000-0000-0000-0000-0000000000a3',10,'{"kills":100}'),
+ ('c2200000-0000-0000-0000-0000000000b1',10,'{"kills":100}'),
+ ('c2200000-0000-0000-0000-0000000000b2',10,'{"kills":100}');
+
+-- 22b. quest_aktivieren: K1, festgeschriebene Werte nur aus dem Server, Rechte, Identität
+select tap.as_anon();
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1')$$,'permission denied|42501','Anonym: quest_aktivieren nicht ausführbar');
+select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-01')$$,'permission denied|42501','Anonym: quest_complete nicht ausführbar');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000b1')$$,'^not_found$','quest_aktivieren: fremder Charakter -> not_found');
+select tap.throws($$select public.quest_aktivieren('c9999999-0000-0000-0000-000000000000')$$,'^not_found$','quest_aktivieren: unbekannter Charakter -> not_found (gleiche Meldung)');
+select tap.throws($$select public.quest_aktivieren(null)$$,'^not_found$','quest_aktivieren: ohne Charakter -> not_found');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a3')$$,'^not_found$','quest_aktivieren: Platz 3 ohne Berechtigung -> not_found (verrät nichts)');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a2')$$,'^level_unconfirmed$','K1: ohne bestätigtes Level keine Aktivierung (level_unconfirmed), auch wenn der Spielstand lv 30 meldet');
+select tap.as_user('a2200000-0000-0000-0000-0000000000b2');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000b2')$$,'^not_found$','quest_aktivieren: Testmodus-Charakter -> not_found');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1')$$,'^not_found$','quest_aktivieren: B auf den Charakter von A -> not_found');
+select tap.as_admin();
+select tap.is((select count(*) from public.character_quests where character_id::text like 'c2200000%'),0::bigint,'Abgelehnte Aktivierungen legen keine Questzeilen an');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+create temp table t22_akt as select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1') j;
+select tap.as_admin();
+select tap.ok((select (j->>'neu')::int = 3 and (j->>'stufe')::int = 2 and (j->>'tag')::date = public.quest_periode_datum('tag',(j->>'server_zeit')::timestamptz)
+                  and (j->>'woche')::date = public.quest_periode_datum('woche',(j->>'server_zeit')::timestamptz) from t22_akt),
+              'quest_aktivieren: legt 2 Tages- und 1 Wochenquest der aktuellen Rotation an, Stufe 2 aus bestätigtem Level 10');
+select tap.ok((select bool_and(stufe = 2 and status = 'aktiv') and count(*) = 3 from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1'),
+              'K1: Stufe = Stufe des bestätigten Levels (10 -> 2), nicht aus characters.level/lv 49 (-> 5)');
+select tap.is((select menge_soll from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a'),'{"kills":10}'::jsonb,'Menge mit Faktor: kills basis 5 × faktor[2] = 10');
+select tap.is((select menge_soll from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='wo:t22_w'),'{"walk":1500,"kt.boss":1}'::jsonb,'Menge mit Faktor: walk 1000 × 1,5 = 1500; Ziel ohne Faktor = basis');
+select tap.is((select jsonb_object_agg(quest_key, start_stand) from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1'),
+              '{"tg:t22_a":{"kills":100},"tg:t22_b":{"col.stock":20},"wo:t22_w":{"walk":5000,"kt.boss":2}}'::jsonb,
+              'Startstand = bestätigte Zähler (nicht die Spielstandwerte 99999/9999/999999), nur die Zielzähler');
+select tap.ok((select bool_and(inst_key = t22.inst(case when quest_key like 'tg:%' then 'tag' else 'woche' end) and periode_datum = public.quest_inst_datum(inst_key))
+                 from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1'),'Instanzschlüssel = aktuelle Periode (d:/w:)');
+create temp table t22_vor as select quest_key, aktiviert_am, stufe from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1';
+grant select on t22_vor to authenticated;
+select tap.as_admin(); update public.character_confirmed set level = 20 where character_id='c2200000-0000-0000-0000-0000000000a1';
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.ok((select (j->>'neu')::int = 0 and (j->>'stufe')::int = 3 from (select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1') j) x),'quest_aktivieren zweimal: keine neuen Zeilen (on conflict do nothing)');
+select tap.ok((select count(*) = 3 and bool_and(q.aktiviert_am = v.aktiviert_am and q.stufe = 2) from public.character_quests q join t22_vor v using (quest_key) where q.character_id='c2200000-0000-0000-0000-0000000000a1'),
+              'Festgeschrieben: Stufe und Aktivierungszeit ändern sich nicht, wenn das bestätigte Level später steigt (10 -> 20)');
+begin transaction isolation level repeatable read;
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws($$select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1')$$,'read_committed_required','quest_aktivieren: nur unter READ COMMITTED');
+select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-01')$$,'read_committed_required','quest_complete: nur unter READ COMMITTED');
+commit;
+
+-- 22c. quest_complete: Ziel aus bestätigten Zählern, genau eine Gutschrift aus dem Serverkatalog, Rechte
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','%s')$$, t22.inst('tag')),'^quest_not_ready$','Abschluss vor dem Ziel abgelehnt (bestätigt 100 - Start 100 < 10)');
+select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"kills":109}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','%s')$$, t22.inst('tag')),'^quest_not_ready$','Abschluss knapp vor dem Ziel abgelehnt (9 von 10)');
+select tap.ok((select status = 'aktiv' and abgeschlossen_am is null from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a')
+              and not exists (select 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1'),'Abgelehnter Abschluss: Status bleibt aktiv, keine Gutschrift');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_b','%s')$$, t22.inst('tag')),'^quest_not_ready$','Spielstand meldet col.stock 9999: zählt nicht, nur bestätigte Zähler');
+select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"kills":110}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+create temp table t22_c1 as select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a',t22.inst('tag')) j;
+select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->>'rid' = 'tg:t22_a|' || t22.inst('tag') and j->'belohnung' = '{"xp":200,"kupfer":150,"items":{"trank":2}}'::jsonb
+                  and j->>'status' = 'offen' and (j->>'gueltig_bis')::timestamptz between now() + interval '13 days' and clock_timestamp() + interval '14 days' from t22_c1),
+              'Abschluss am Ziel: abgeschlossen, Gutschrift aus dem Katalog für Stufe 2 (xp 200 statt 100/500), offen, 14 Tage gültig');
+select tap.is((select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a',t22.inst('tag'))),(select j from t22_c1),'Doppelter Abschluss: zweiter Aufruf liefert dieselbe Gutschrift (idempotent)');
+select tap.ok((select count(*) = 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a')
+              and (select status = 'abgeschlossen' and abgeschlossen_am is not null from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a'),
+              'Doppelter Abschluss: genau eine Gutschrift, Status abgeschlossen');
+-- Gutschrift bereits vorhanden (z. B. vom Server angelegt): kein Fehler, keine zweite, die bestehende wird geliefert (on conflict do nothing)
+select tap.as_admin();
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung) values ('c2200000-0000-0000-0000-0000000000a1','tg:t22_b',t22.inst('tag'),'{"xp":1}');
+select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"col.stock":30}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->'belohnung' = '{"xp":1}'::jsonb from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_b',t22.inst('tag')) j) x)
+              and (select count(*) = 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_b'),
+              'Vorhandene Gutschrift: Abschluss gelingt ohne zweite Gutschrift (on conflict (character_id, rid) do nothing)');
+-- Woche mit zwei Zielen: erst wenn beide erreicht sind
+select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"walk":6500}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_w','%s')$$, t22.inst('woche')),'^quest_not_ready$','Woche: ein Ziel erreicht (walk), das zweite nicht (kt.boss) -> abgelehnt');
+select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"kt.boss":3}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.is((select j->'belohnung' from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_w',t22.inst('woche')) j) x),'{"kupfer":1000}'::jsonb,'Woche: beide Ziele erreicht -> Gutschrift kupfer[Stufe 2] = 1000');
+-- Fremd, unbekannt, gesperrt, Testmodus, falscher Bereich: not_found
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_x','%s')$$, t22.inst('tag')),'^not_found$','quest_complete: nicht aktivierte Quest -> not_found');
+select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1',null,null)$$,'^not_found$','quest_complete: ohne Quest -> not_found');
+select tap.as_admin();
+-- Platz 3 und Testmodus mit abschlussreifer Zeile (vom Server angelegt): trotzdem not_found, keine Gutschrift
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand)
+select c, 'tg:t22_a', t22.inst('tag'), 1, public.quest_inst_datum(t22.inst('tag')), 2, '{"kills":1}', '{"kills":0}'
+  from unnest(array['c2200000-0000-0000-0000-0000000000a3','c2200000-0000-0000-0000-0000000000b2']::uuid[]) c;
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a3','tg:t22_a','%s')$$, t22.inst('tag')),'^not_found$','quest_complete: Platz 3 ohne Berechtigung (Ziel erreicht) -> not_found');
+select tap.as_admin();
+insert into public.character_quests(character_id,quest_key,inst_key,version) values ('c2200000-0000-0000-0000-0000000000a1','st:test.1','einmalig',1);
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','st:test.1','einmalig')$$,'^not_found$','quest_complete: Story-Quest (nicht Tag/Woche) -> not_found, kein Abschluss in Paket 3b');
+select tap.as_user('a2200000-0000-0000-0000-0000000000b2');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','%s')$$, t22.inst('tag')),'^not_found$','quest_complete: B auf den Charakter von A -> not_found (auch bei bestehender Gutschrift)');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000b2','tg:t22_a','%s')$$, t22.inst('tag')),'^not_found$','quest_complete: Testmodus-Charakter (Ziel erreicht) -> not_found');
+select tap.is((select count(*) from public.quest_rewards),0::bigint,'B sieht keine Gutschriften von A');
+select tap.as_admin();
+select tap.ok((select count(*) = 0 from public.quest_rewards where character_id in ('c2200000-0000-0000-0000-0000000000a3','c2200000-0000-0000-0000-0000000000b2'))
+              and (select bool_and(status = 'aktiv') from public.character_quests where character_id in ('c2200000-0000-0000-0000-0000000000a3','c2200000-0000-0000-0000-0000000000b2')),
+              'Platz 3 / Testmodus: keine Gutschrift, Zeilen unverändert');
+
+-- 22d. Periode abgelaufen und Verfall (beim nächsten schreibenden Aufruf)
+select tap.as_admin();
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand) values
+ ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-05',1,'2026-01-05',3,'{"kills":1}','{"kills":0}'),
+ ('c2200000-0000-0000-0000-0000000000a1','tg:t22_b','d:2026-01-05',1,'2026-01-05',3,'{"col.stock":1}','{"col.stock":0}'),
+ ('c2200000-0000-0000-0000-0000000000a1','wo:t22_w','w:2026-01-05',1,'2026-01-05',3,'{"walk":1}','{"walk":0}'),
+ ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06',1,'2026-01-06',3,'{"kills":1}','{"kills":0}');
+update public.character_quests set status='abgeschlossen', abgeschlossen_am='2026-01-06 12:00+01' where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-06';
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,angelegt_am,gueltig_bis) values ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06','{"xp":300}','2026-01-06 12:00+01','2026-01-20 12:00+01');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.is((select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-05')),'{"quest_status":"verfallen","rid":"tg:t22_a|d:2026-01-05"}'::jsonb,
+              'Periode abgelaufen: Abschluss trotz erreichtem Ziel abgelehnt (quest_status verfallen)');
+select tap.ok((select status = 'verfallen' and abgeschlossen_am is null from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-05' and quest_key='tg:t22_a')
+              and not exists (select 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-05'),'Periode abgelaufen: Zeile verfallen, keine Gutschrift');
+select tap.ok((select bool_and(status = 'verfallen') from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key in ('d:2026-01-05','w:2026-01-05')),
+              'Verfall: quest_complete setzt alle abgelaufenen Tages-/Wochenzeilen des Charakters auf verfallen');
+select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->'belohnung' = '{"xp":300}'::jsonb and j->>'status' = 'offen'
+                 from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06') j) x)
+              and (select status from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-06') = 'abgeschlossen',
+              'Abgeschlossene Zeile einer abgelaufenen Periode: bleibt abgeschlossen (kein Verfall), wiederholter Aufruf liefert die Gutschrift');
+select tap.as_admin();
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand) values
+ ('c2200000-0000-0000-0000-0000000000a1','tg:t22_b','d:2026-01-07',1,'2026-01-07',3,'{"col.stock":1}','{"col.stock":0}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+create temp table t22_akt2 as select public.quest_aktivieren('c2200000-0000-0000-0000-0000000000a1') j;
+select tap.as_admin();
+select tap.ok((select (j->>'neu')::int = 0 from t22_akt2)
+              and (select status from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-07') = 'verfallen'
+              and (select count(*) from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and status = 'aktiv' and periode_datum is not null) = 0
+              and (select count(*) from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and periode_datum >= public.quest_periode_datum('woche', clock_timestamp()) and status = 'abgeschlossen') >= 1,
+              'Verfall: quest_aktivieren setzt abgelaufene Zeilen auf verfallen; laufende Perioden bleiben unberührt');
+select tap.as_admin();
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand) values
+ ('c2200000-0000-0000-0000-0000000000a1','tg:t22_b','d:2026-01-08',1,'2026-01-08',3,'{"col.stock":1}','{"col.stock":0}');
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_c','%s')$$, t22.inst('tag')),'^not_found$','Abgelehnter Aufruf (nicht aktivierte Quest -> not_found) ...');
+select tap.is((select status from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-08'),'aktiv','... rollt auch den Verfall zurück (wird beim nächsten gelingenden Aufruf nachgeholt)');
+select tap.as_user('a2200000-0000-0000-0000-0000000000b2');
+select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_b','d:2026-01-08')$$,'^not_found$','Fremder Aufruf setzt nichts auf verfallen');
+select tap.as_admin();
+select tap.is((select status from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-08'),'aktiv','Fremder Aufruf: Zeile von A unverändert');
+-- Frist je Bereich (QA): Tagesquest von GESTERN ist abgelaufen (Tag = 1 Tag, nicht 7), Wochenquest der LAUFENDEN Woche nicht (Woche = 7 Tage)
+insert into public.quest_defs(quest_key,version,bereich,ziele) values ('wo:t22_v',1,'woche','[{"typ":"kills","basis":1}]');
+create function t22.inst_gestern() returns text language sql security definer as $$ select 'd:' || to_char(public.quest_periode_datum('tag', clock_timestamp()) - 1, 'YYYY-MM-DD') $$;
+grant execute on function t22.inst_gestern() to public;
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand)
+select 'c2200000-0000-0000-0000-0000000000a1'::uuid,'tg:t22_b','d:' || to_char(d,'YYYY-MM-DD'),1,d,3::smallint,'{"col.stock":1}'::jsonb,'{"col.stock":0}'::jsonb
+  from (select public.quest_periode_datum('tag', clock_timestamp()) - 1 as d) x
+union all
+select 'c2200000-0000-0000-0000-0000000000a1'::uuid,'wo:t22_v',t22.inst('woche'),1,public.quest_periode_datum('woche', clock_timestamp()),3::smallint,'{"kills":1}'::jsonb,'{"kills":1000000}'::jsonb;
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.is((select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_b',t22.inst_gestern())->>'quest_status'),
+              'verfallen','Frist Tag: Tagesquest von gestern (Ziel erreicht) -> verfallen statt abgeschlossen');
+select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_v','%s')$$, t22.inst('woche')),'^quest_not_ready$',
+                  'Frist Woche: Wochenquest der laufenden Woche ist nicht verfallen (quest_not_ready statt verfallen)');
+
+-- 22e. Rechte, Struktur, Sperrfolge (statisch; Nebenläufigkeit: server/instance/tests/quest-sperren.mjs QS-16 … QS-19)
+select tap.ok((select bool_and(p.prosecdef and p.proconfig::text like '%search_path=public, pg_temp%' and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute'))
+                 from pg_proc p where p.oid in ('public.quest_aktivieren(uuid)'::regprocedure,'public.quest_complete(uuid,text,text)'::regprocedure)),
+              'quest_aktivieren/quest_complete: SECURITY DEFINER, fester search_path, nur authenticated (nicht anon)');
+select tap.ok((select bool_and(not p.prosecdef and p.provolatile = 'i' and not has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute'))
+                 from pg_proc p where p.proname in ('quest_belohnung_grenzen','quest_belohnung_ok','quest_belohnung_stufe','quest_menge') and p.pronamespace = 'public'::regnamespace),
+              'Belohnungs-/Mengenfunktionen: rein (immutable), ohne SECURITY DEFINER, für Clients nicht ausführbar');
+select tap.is((select pg_get_constraintdef(oid) from pg_constraint where conrelid='public.quest_defs'::regclass and conname='quest_defs_belohnung'),'CHECK (quest_belohnung_ok(bereich, belohnung))','Tabellenregel quest_defs_belohnung vorhanden');
+select tap.ok((select position('quest_rotation_sichern(''woche''' in prosrc) > 0
+                  and position('quest_rotation_sichern(''woche''' in prosrc) < position('from public.profiles where account_id = uid for key share' in prosrc)
+                  and position('from public.profiles where account_id = uid for key share' in prosrc) < position('account_id = uid for no key update' in prosrc)
+                  and position('account_id = uid for no key update' in prosrc) < position('for share of f' in prosrc)
+                  and position('for share of f' in prosrc) < position('t := clock_timestamp()' in prosrc)
+                  and position('t := clock_timestamp()' in prosrc) < position('update public.character_quests' in prosrc)
+                  and position('update public.character_quests' in prosrc) < position('insert into public.character_quests' in prosrc)
+                  and position('on conflict (character_id, quest_key, inst_key) do nothing' in prosrc) > 0
+                  and position('from public.character_confirmed f' in prosrc) > 0 and position('character_data ->> ''stats''' in prosrc) = 0 and position('c.level' in prosrc) = 0
+                  and position('now()' in prosrc) = 0 and position('pg_advisory' in prosrc) = 0
+                 from pg_proc where oid = 'public.quest_aktivieren(uuid)'::regprocedure),
+              'quest_aktivieren: Rotation -> Profil (key share) -> Charakter (no key update) -> character_confirmed (share) -> clock_timestamp -> Verfall -> Anlegen (on conflict); Stufe/Start nur aus character_confirmed; kein now(), keine Beratungssperre');
+select tap.ok((select position('from public.profiles where account_id = uid for key share' in prosrc) > 0
+                  and position('from public.profiles where account_id = uid for key share' in prosrc) < position('account_id = uid for no key update' in prosrc)
+                  and position('account_id = uid for no key update' in prosrc) < position('for share of f' in prosrc)
+                  and position('for share of f' in prosrc) < position('t := clock_timestamp()' in prosrc)
+                  and position('t := clock_timestamp()' in prosrc) < position('update public.character_quests q set status = ''verfallen''' in prosrc)
+                  and position('update public.character_quests q set status = ''verfallen''' in prosrc) < position('for update of q' in prosrc)
+                  and position('for update of q' in prosrc) < position('insert into public.quest_rewards' in prosrc)
+                  and position('on conflict (character_id, rid) do nothing' in prosrc) > 0 and position('from public.quest_defs d' in prosrc) > 0
+                  and position('now()' in prosrc) = 0 and position('pg_advisory' in prosrc) = 0
+                 from pg_proc where oid = 'public.quest_complete(uuid,text,text)'::regprocedure),
+              'quest_complete: Profil -> Charakter (no key update) -> character_confirmed (share) -> clock_timestamp -> Verfall -> Questzeile (for update) -> Gutschrift (on conflict); Belohnung aus quest_defs');
+select tap.ok((select proargnames from pg_proc where oid = 'public.quest_aktivieren(uuid)'::regprocedure) = '{p_character}'::text[]
+              and (select proargnames from pg_proc where oid = 'public.quest_complete(uuid,text,text)'::regprocedure) = '{p_character,p_quest_key,p_inst_key}'::text[],
+              'Identität, Stufe, Startstand, Menge und Belohnung sind keine Parameter (nur Charakter, Quest, Instanz)');
+
+-- 22f. Löschen: Kaskade entfernt Questzeilen und Gutschriften (Datenschutz)
+select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
+select tap.lives($$select public.delete_character('c2200000-0000-0000-0000-0000000000a1')$$,'delete_character mit abgeschlossenen Quests und Gutschriften gelingt');
+select tap.as_admin();
+select tap.is((select count(*) from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1')+(select count(*) from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1')
+              +(select count(*) from public.character_confirmed where character_id='c2200000-0000-0000-0000-0000000000a1'),0::bigint,'Charakter löschen entfernt Questzeilen, Gutschriften und bestätigte Werte (Kaskade)');
+delete from auth.users where id in ('a2200000-0000-0000-0000-0000000000a1','a2200000-0000-0000-0000-0000000000b2');
+select tap.is((select count(*) from public.character_quests where character_id::text like 'c2200000%')+(select count(*) from public.character_confirmed where character_id::text like 'c2200000%'),0::bigint,
+              'Konto löschen entfernt alle Questdaten der Charaktere (Kaskade)');
 
 select tap.finish();

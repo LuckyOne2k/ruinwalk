@@ -2,6 +2,8 @@
 // Wettlauf beim Anlegen der Rotation und Gleichwertigkeit von migration_q1/rollback_q1 mit supabase/schema.sql.
 // Paket 3a (docs/QUEST_PAKET3A_BERICHT.md): QS-13 save_character mit Bestätigung (character_confirmed, quest_audit, quest_rewards) gegen Löschen und
 // quest_state, QS-14 Katalogvergleich Q1 + Q2 = schema.sql und Rollback Q2 = Q1-Stand, QS-15 lock_timeout und Vorprüfungen (B4, Q1, Q2) von Migration/Rollback Q2.
+// Paket 3b (docs/QUEST_PAKET3B_BERICHT.md): QS-16 quest_complete ∥ quest_complete (genau eine Gutschrift), QS-17 quest_aktivieren ∥ save_character über eine
+// Stufengrenze, QS-18 quest_complete ∥ delete_account/delete_character/Mehrzeilen-DELETE, QS-19 Mischlast, QS-20 Katalogvergleich, lock_timeout und Vorprüfungen Q3.
 // Lokales PostgreSQL mit Attrappe der Supabase-Rollen (prod-env.mjs: schema.sql + rwi 01–05). NICHT ECHT: kein GoTrue, kein PostgREST.
 // Haltepunkte nur in der Testdatenbank (Schema testhook): eine Sitzung hält ihre Sperren an einem Tor, bis der Test es öffnet.
 import { setup, counter, STUB, SCHEMA } from './prod-env.mjs';
@@ -195,18 +197,96 @@ await scen('QS-13i', async () => { let n40 = 0, bad = 0, erst = '';
     n40 += rs.filter(dl).length; bad += b.length; }
   ok(n40 === 0 && bad === 0 && (await leftovers()) === 0, `QS-13i: Mischlast (${MIX} Runden: 3 × save_character mit Bestätigung ∥ 2 × quest_state ∥ delete_account/delete_character/Mehrzeilen-DELETE) – 0 × 40P01, nur erwartete Meldungen, keine verwaisten Questdaten`, `40P01=${n40} andere=${bad} ${erst}`); });
 
+// QS-16 … QS-19 (Paket 3b): quest_aktivieren/quest_complete sperren Profil (key share) -> Charakter (for no key update) -> character_confirmed (for share)
+// -> Questzeilen -> Gutschriften. Konten aus acc() haben bestätigtes Level 30 und kills 5; die Tagesrotation stammt aus dem Testpool (kills, basis 5).
+const QC = (c, k, i) => `select public.quest_complete('${c}', '${k}', '${i}')`;
+const QA = (c) => `select public.quest_aktivieren('${c}')`;
+const jline = (r) => (r.out || '').split('\n').find((l) => l.startsWith('{')) || '';
+const acc16 = async (n = 1) => { const a = await acc(n);
+  for (const c of a.chars) { const r = await E.as('authenticated', a.id, QA(c)); if (r.code) throw new Error('Aktivierung: ' + r.err.slice(0, 160));
+    await q(`update public.character_confirmed set zaehler = zaehler || '{"kills":50}' where character_id='${c}'`); }
+  return a; };
+const ersteQuest = async (c) => (await q(`select quest_key || ' ' || inst_key from public.character_quests where character_id='${c}' and periode_datum is not null order by quest_key limit 1`)).split(' ');
+const gutschriften = (c) => q(`select count(*) from public.quest_rewards where character_id='${c}' and inst_key like 'd:%'`);
+await scen('QS-16', async () => { const A = await acc16(1), [k, i] = await ersteQuest(A.chars[0]), g = await gate();
+  const { p: H } = await halten('QC1', QC(A.chars[0], k, i), user(A), g);
+  const W = S('QC2', QC(A.chars[0], k, i), user(A)); const ws = await waitState('QC2', LOCKROW);
+  await g.open(); const [r1, r2] = await Promise.all([H, W]); const j1 = jline(r1), j2 = jline(r2);
+  ok(!dl(r1) && !dl(r2) && r1.code === 0 && r2.code === 0 && j1 && j1 === j2 && JSON.parse(j1).quest_status === 'abgeschlossen' && (await gutschriften(A.chars[0])) === '1',
+     `QS-16: quest_complete hält Charakter/Questzeile ∥ quest_complete – zweiter Aufruf wartet (${ws}), liefert dieselbe Gutschrift, genau 1 Gutschrift, 0 × 40P01`, `${line(r1)} | ${line(r2)} | ${j1} / ${j2}`);
+  const B = await acc16(1), [kb, ib] = await ersteQuest(B.chars[0]);
+  const set = `set role authenticated; set search_path = "$user", public; set request.jwt.claims = '${JSON.stringify({ sub: B.id, role: 'authenticated' })}';`;
+  const rs = await E.parallel(Array.from({ length: 6 }, () => `${set} ${QC(B.chars[0], kb, ib)}`), 300);
+  const js = new Set(rs.map(jline));
+  ok(rs.every((r) => r.code === 0 && !dl(r)) && js.size === 1 && (await gutschriften(B.chars[0])) === '1',
+     'QS-16b: 6 × quest_complete gleichzeitig (ohne Tor) – alle gelingen mit identischer Antwort, genau 1 Gutschrift', `${rs.filter((r) => r.code).map(line).join(' | ')} antworten=${js.size}`); });
+// QS-17: quest_aktivieren ∥ save_character über eine Stufengrenze (bestätigtes Level 15 = Stufe 2; das Speichern hebt es über den Level-Bucket auf 20 = Stufe 3).
+// Die festgeschriebene Stufe ist immer die des bestätigten Levels zum Zeitpunkt der Aktivierung (K1-Wächter gilt), beide Reihenfolgen, 0 × 40P01.
+const acc17 = async () => { const a = await E.account(`qsp${++nacc}`, 1);
+  await q(`insert into public.character_confirmed(character_id, level, zaehler, zeit) values ('${a.chars[0]}', 15, '{"kills":5}', jsonb_build_object('level', round(extract(epoch from clock_timestamp())::numeric - 43200, 6)))`);
+  return a; };
+const stufen = (c) => q(`select coalesce(string_agg(distinct stufe::text, ','), '-') || '/' || (select level from public.character_confirmed where character_id='${c}') from public.character_quests where character_id='${c}' and periode_datum is not null`);
+const SAVE17 = (c, v) => `select public.save_character('${c}', ${v}, '{"lv":20}')`;
+await scen('QS-17a', async () => { const A = await acc17(), g = await gate(), v = await ver(A.chars[0]);
+  const { p: W } = await halten('SC', SAVE17(A.chars[0], v), user(A), g);
+  const H = S('QA', QA(A.chars[0]), user(A)); const ws = await waitState('QA', LOCKROW);
+  await g.open(); const [rw, rh] = await Promise.all([W, H]); const st = await stufen(A.chars[0]);
+  ok(!dl(rw) && !dl(rh) && rw.code === 0 && rh.code === 0 && st === '3/20',
+     `QS-17a: save_character (Level 15 -> 20) hält Charakter ∥ quest_aktivieren – Aktivierung wartet (${ws}) und schreibt Stufe 3 aus dem neuen bestätigten Level fest (${st}), 0 × 40P01`, `${line(rw)} | ${line(rh)}`); });
+await scen('QS-17b', async () => { const A = await acc17(), g = await gate(), v = await ver(A.chars[0]);
+  const { p: H } = await halten('QA', QA(A.chars[0]), user(A), g);
+  const W = S('SC', SAVE17(A.chars[0], v), user(A)); const ws = await waitState('SC', LOCKROW);
+  await g.open(); const [rh, rw] = await Promise.all([H, W]); const st = await stufen(A.chars[0]);
+  ok(!dl(rw) && !dl(rh) && rw.code === 0 && rh.code === 0 && st === '2/20',
+     `QS-17b: quest_aktivieren hält Charakter/character_confirmed ∥ save_character – Speichern wartet (${ws}); Stufe 2 bleibt festgeschrieben, Level danach 20 (${st}), 0 × 40P01`, `${line(rh)} | ${line(rw)}`); });
+// QS-18: quest_complete ∥ delete_account / delete_character / Mehrzeilen-DELETE, je beide Reihenfolgen
+const fall18 = async (name, del, haltComplete, n = 1) => scen(name, async () => {
+  const A = await acc16(n), c = A.chars[n - 1], [k, i] = await ersteQuest(c), sid = await session(A), g = await gate();
+  const D = del === 'DA' ? [`select public.delete_account('${A.name}')`, user(A, { session_id: sid })] : del === 'DC' ? [`select public.delete_character('${c}')`, user(A)]
+    : [`delete from public.characters where character_id in (${A.chars.map((x) => `'${x}'`).join(',')})`, {}];
+  let r1, r2, ws;
+  if (haltComplete) { const { p } = await halten('QC', QC(c, k, i), user(A), g); const d = S(del, D[0], D[1]); ws = await waitState(del, LOCKROW); await g.open(); [r1, r2] = await Promise.all([p, d]); }
+  else { const { p } = await halten(del, D[0], D[1], g); const h = S('QC', QC(c, k, i), user(A)); ws = await waitState('QC', LOCKROW); await g.open(); [r2, r1] = await Promise.all([p, h]); }
+  const erwartet = haltComplete ? r1.code === 0 && /abgeschlossen/.test(jline(r1)) : /not_found/.test(r1.err);
+  ok(!dl(r1) && !dl(r2) && r2.code === 0 && erwartet && (await leftovers()) === 0,
+     `${name}: ${haltComplete ? `quest_complete hält ∥ ${del} – Löschung wartet (${ws}), danach Questzeilen und Gutschrift per Kaskade entfernt` : `${del} hält ∥ quest_complete – Abschluss wartet (${ws}), danach not_found`}, 0 × 40P01`, `${line(r1)} | ${line(r2)}`); });
+await fall18('QS-18a', 'DA', true); await fall18('QS-18b', 'DA', false);
+await fall18('QS-18c', 'DC', true); await fall18('QS-18d', 'DC', false);
+await fall18('QS-18e', 'MD', true, 2); await fall18('QS-18f', 'MD', false, 2);
+// QS-19: Mischlast – 2 × quest_complete, quest_aktivieren, save_character, quest_state auf Charakter 1; quest_complete auf Charakter 2 ∥ Löschen
+await scen('QS-19', async () => { let n40 = 0, bad = 0, erst = '', gs = 0, ungleich = 0;
+  for (let i = 0; i < MIX; i++) { const A = await acc16(2), sid = await session(A); const [k0, i0] = await ersteQuest(A.chars[0]), [k1, i1] = await ersteQuest(A.chars[1]), v0 = await ver(A.chars[0]);
+    const set = (a) => `set role authenticated; set search_path = "$user", public; set request.jwt.claims = '${JSON.stringify(a)}';`, me = { sub: A.id, role: 'authenticated' };
+    const rs = await E.parallel([
+      `${set(me)} ${QC(A.chars[0], k0, i0)}`, `${set(me)} ${QC(A.chars[0], k0, i0)}`, `${set(me)} ${QA(A.chars[0])}`, `${set(me)} ${SAVE13(A.chars[0], v0)}`, `${set(me)} ${QS(A, A.chars[0])}`,
+      `${set(me)} ${QC(A.chars[1], k1, i1)}`,
+      i % 3 === 0 ? `${set({ ...me, session_id: sid })} select public.delete_account('${A.name}')`
+        : i % 3 === 1 ? `${set(me)} select public.delete_character('${A.chars[1]}')` : `delete from public.characters where character_id in ('${A.chars[0]}','${A.chars[1]}')`], 300);
+    // email_not_verified: wie QS-13i (save_character prüft is_verified vor der Profilsperre, B4-Bestand)
+    const b = rs.filter((r) => r.code && !/not_found|version_conflict|email_not_verified/.test(r.err)); if (b.length && !erst) erst = line(b[0]);
+    n40 += rs.filter(dl).length; bad += b.length;
+    if (rs[0].code === 0 && rs[1].code === 0 && jline(rs[0]) !== jline(rs[1])) ungleich++;
+    const da = await q(`select count(*) from public.characters where character_id='${A.chars[0]}'`);
+    if ((await gutschriften(A.chars[0])) !== (da === '1' && (rs[0].code === 0 || rs[1].code === 0) ? '1' : '0')) gs++; }
+  ok(n40 === 0 && bad === 0 && gs === 0 && ungleich === 0 && (await leftovers()) === 0,
+     `QS-19: Mischlast (${MIX} Runden: 2 × quest_complete ∥ quest_aktivieren ∥ save_character ∥ quest_state ∥ quest_complete ∥ delete_account/delete_character/Mehrzeilen-DELETE) – 0 × 40P01, nur erwartete Meldungen, je Quest höchstens 1 Gutschrift, gleiche Antworten, keine verwaisten Questdaten`,
+     `40P01=${n40} andere=${bad} gutschriften=${gs} ungleich=${ungleich} ${erst}`); });
+
 // QS-10: Migration Q1 und Rollback Q1 entsprechen schema.sql (Katalogvergleich; altes Schema = schema.sql ohne den Q1-Teil)
 const MIG = readFileSync(join(ROOT, 'supabase/migration_q1_quest_grundlage.sql'), 'utf8'), RB = readFileSync(join(ROOT, 'supabase/rollback_q1_quest_grundlage.sql'), 'utf8');
 const MIG2 = readFileSync(join(ROOT, 'supabase/migration_q2_quest_bestaetigung.sql'), 'utf8'), RB2 = readFileSync(join(ROOT, 'supabase/rollback_q2_quest_bestaetigung.sql'), 'utf8');
+const MIG3 = readFileSync(join(ROOT, 'supabase/migration_q3_quest_abschluss.sql'), 'utf8'), RB3 = readFileSync(join(ROOT, 'supabase/rollback_q3_quest_abschluss.sql'), 'utf8');
 const MIGB4 = readFileSync(join(ROOT, 'supabase/migration_b4_speichern_reihenfolge.sql'), 'utf8'), RBB4 = readFileSync(join(ROOT, 'supabase/rollback_b4_speichern_reihenfolge.sql'), 'utf8');
 // Q2-Anteile außerhalb des Quest-Blocks in schema.sql (Aufruf in save_character, Rechte, Kommentar): fallen für den Stand vor Q2 weg
+// Q3-Anteile außerhalb des Quest-Blocks in schema.sql (Rechte der beiden RPCs): fallen für die Stände vor Q3 weg
+const Q3ZEILE = (l) => /^grant execute on function public\.quest_(aktivieren|complete)\(/.test(l);
 const Q2ZEILE = (l) => /^\s*perform public\.quest_nach_speichern\(/.test(l) || /^revoke all on function public\.quest_nach_speichern\(/.test(l) || /^-- Quest Paket 3a \(Q2\):/.test(l);
 const altesSchema = () => {
   const a = SCHEMA.indexOf('------------------------------------------------------------------------------------------------\n-- Quests – Paket 2'), b = SCHEMA.indexOf('------------------------------------------------------------------------------------------------\n-- Rechte: erst alles entziehen');
   const c = SCHEMA.indexOf('-- Quests (Paket 2): Katalog lesbar'), d = SCHEMA.indexOf('grant execute on function public.create_character');
   if ([a, b, c, d].some((x) => x < 0) || !(a < b && b < c && c < d)) throw new Error('Q1-Abschnitte in schema.sql nicht gefunden');
   const OLD = (SCHEMA.slice(0, a) + SCHEMA.slice(b, c) + SCHEMA.slice(d)).split('\n')
-    .filter((l) => !Q2ZEILE(l) && !/^alter table public\.(quest_\w+|npc_\w+|character_confirmed|character_quests) +enable row level security;$/.test(l) && !/^grant execute on function public\.quest_state\(uuid\)/.test(l) && !/^revoke truncate on public\.quest_defs/.test(l) && !/^-- Quests: TRUNCATE umginge/.test(l)).join('\n');
+    .filter((l) => !Q2ZEILE(l) && !Q3ZEILE(l) && !/^alter table public\.(quest_\w+|npc_\w+|character_confirmed|character_quests) +enable row level security;$/.test(l) && !/^grant execute on function public\.quest_state\(uuid\)/.test(l) && !/^revoke truncate on public\.quest_defs/.test(l) && !/^-- Quests: TRUNCATE umginge/.test(l)).join('\n');
   return OLD; };
 // Stand nach Q1 (vor Q2) aus schema.sql: Paket-3a-Teile ausdrücklich entfernt (jede Stelle muss genau einmal vorkommen)
 const q1Schema = () => {
@@ -218,9 +298,18 @@ const q1Schema = () => {
   ers(",\n  zeit            jsonb not null default '{}' check (public.quest_zeit_ok(zeit))\n);", '\n);');
   ers('create index quest_audit_zeit on public.quest_audit (character_id, at);   -- Paket 3a: Drosselung der Rückstandsmeldungen (letzte Stunde je Charakter)\n', '');
   ers("     or exists (select 1 from jsonb_each(old.zeit) o where coalesce((new.zeit ->> o.key)::numeric, -1) < (o.value::text)::numeric)\n", '');
-  s = s.split('\n').filter((l) => !Q2ZEILE(l)).join('\n');
-  if (/quest_nach_speichern|quest_raten|quest_zeit_ok|quest_audit_zeit|old\.zeit/.test(s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'))) throw new Error('Q2-Reste im Q1-Stand');
-  return s; };// Katalog-Fingerabdruck des Schemas public (Tabellen, Spalten, Constraints, Indizes, Trigger, Policies, Funktionen, Rechte)
+  s = s.split('\n').filter((l) => !Q2ZEILE(l) && !Q3ZEILE(l)).join('\n');
+  if (/quest_nach_speichern|quest_raten|quest_zeit_ok|quest_audit_zeit|old\.zeit|quest_aktivieren|quest_complete|quest_belohnung|quest_menge/.test(s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'))) throw new Error('Q2-Reste im Q1-Stand');
+  return s; };
+// Stand nach Q2 (vor Q3) aus schema.sql: Paket-3b-Block und Rechte der beiden RPCs entfernt
+const q2Schema = () => {
+  let s = SCHEMA;
+  const von = '------------------------------------------------------------------------------------------------\n-- Quests – Paket 3b', bis = '------------------------------------------------------------------------------------------------\n-- Rechte: erst alles entziehen';
+  const a = s.indexOf(von), b = s.indexOf(bis, a + 1); if (a < 0 || b < 0 || s.indexOf(von, a + 1) >= 0) throw new Error('Q3-Block in schema.sql nicht eindeutig');
+  s = (s.slice(0, a) + s.slice(b)).split('\n').filter((l) => !Q3ZEILE(l)).join('\n');
+  if (/quest_aktivieren|quest_complete|quest_belohnung|quest_menge|quest_defs_belohnung/.test(s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n'))) throw new Error('Q3-Reste im Q2-Stand');
+  return s; };
+// Katalog-Fingerabdruck des Schemas public (Tabellen, Spalten, Constraints, Indizes, Trigger, Policies, Funktionen, Rechte)
 const FP = `select md5(string_agg(x, E'\\n' order by x)) from (
       select 'rel ' || c.relname || ' ' || c.relkind::text || ' rls=' || c.relrowsecurity || ' ' || coalesce((select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull || ':' || coalesce(pg_get_expr(ad.adbin, ad.adrelid), '') || ':' || a.attgenerated::text, ',' order by a.attnum)
                from pg_attribute a left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped), '')
@@ -234,30 +323,36 @@ const FP = `select md5(string_agg(x, E'\\n' order by x)) from (
              || ' acl=' || coalesce((select string_agg(case when g.grantee = 0 then 'PUBLIC' else g.grantee::regrole::text end || ':' || g.privilege_type, ',' order by 1) from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) g), '')
         from pg_proc p where p.pronamespace = 'public'::regnamespace) s`;
 await scen('QS-10', async () => {
-  const OLD = altesSchema(), Q1S = q1Schema();
+  const OLD = altesSchema(), Q1S = q1Schema(), Q2S = q2Schema();
   ok(!/quest_|npc_|character_confirmed/.test(OLD), 'QS-10: altes Schema (ohne Q1/Q2) enthält keine Quest-Objekte mehr', '');
   for (const legacy of [false, true]) {
-    // getrennte Cluster: Migrationsweg (altes Schema + Q1 + Q2), schema.sql, Q1-Stand aus schema.sql (die Attrappe legt globale Rollen an)
-    const CA = await startCluster(PORT + (legacy ? 4 : 1)), CN = await startCluster(PORT + (legacy ? 5 : 2)), CQ = await startCluster(PORT + (legacy ? 6 : 3));
+    // getrennte Cluster: Migrationsweg (altes Schema + Q1 + Q2 + Q3), schema.sql, Q1- und Q2-Stand aus schema.sql (die Attrappe legt globale Rollen an)
+    const CA = await startCluster(PORT + (legacy ? 5 : 1)), CN = await startCluster(PORT + (legacy ? 6 : 2)), CQ = await startCluster(PORT + (legacy ? 7 : 3)), CQ2 = await startCluster(PORT + (legacy ? 8 : 4));
     const run = async (C, s) => { const x = await C.psql(s); if (x.code) throw new Error(x.err.slice(0, 300)); return x.out; };
     const m = legacy ? 'legacy' : 'neu';
     try {
-      for (const C of [CA, CN, CQ]) await run(C, (legacy ? '\\set legacy 1\n' : '') + STUB);
-      await run(CN, SCHEMA); await run(CA, OLD); await run(CQ, Q1S);
+      for (const C of [CA, CN, CQ, CQ2]) await run(C, (legacy ? '\\set legacy 1\n' : '') + STUB);
+      await run(CN, SCHEMA); await run(CA, OLD); await run(CQ, Q1S); await run(CQ2, Q2S);
       const fpOld = await run(CA, FP);
       await run(CA, MIG); const fpQ1 = await run(CA, FP), fpQ1S = await run(CQ, FP);
       ok(fpQ1 === fpQ1S, `QS-10: ${m} – altes Schema + migration_q1 = schema.sql ohne Paket 3a (Tabellen, Spalten, Constraints, Indizes, Trigger, Policies, Funktionen, Rechte)`, `${fpQ1} / ${fpQ1S}`);
       await run(CA, MIGB4);
       ok((await run(CA, FP)) === fpQ1, `QS-14: ${m} – save_character im Q1-Stand ist wörtlich die B4-Fassung (migration_b4 ändert nichts)`, '');
-      await run(CA, MIG2); const fpQ2 = await run(CA, FP), fpNew = await run(CN, FP);
-      ok(fpQ2 === fpNew, `QS-14: ${m} – altes Schema + migration_q1 + migration_q2 = schema.sql`, `${fpQ2} / ${fpNew}`);
-      await run(CA, RB2);
+      await run(CA, MIG2); const fpQ2 = await run(CA, FP), fpQ2S = await run(CQ2, FP), fpNew = await run(CN, FP);
+      ok(fpQ2 === fpQ2S, `QS-14: ${m} – altes Schema + migration_q1 + migration_q2 = schema.sql ohne Paket 3b`, `${fpQ2} / ${fpQ2S}`);
+      await run(CA, MIG3);
+      ok((await run(CA, FP)) === fpNew, `QS-20: ${m} – altes Schema + migration_q1 + migration_q2 + migration_q3 = schema.sql`, '');
+      await run(CA, RB3);
+      ok((await run(CA, FP)) === fpQ2, `QS-20: ${m} – rollback_q3 stellt den Q2-Stand wieder her (ohne Tabellenregel und Q3-Funktionen)`, '');
+      await run(CA, MIG3);
+      ok((await run(CA, FP)) === fpNew, `QS-20: ${m} – migration_q3 lässt sich nach rollback_q3 erneut einspielen (= schema.sql)`, '');
+      await run(CA, RB3); await run(CA, RB2);
       ok((await run(CA, FP)) === fpQ1, `QS-14: ${m} – rollback_q2 stellt den Q1-Stand wieder her (save_character in B4-Fassung, ohne zeit/Index/Q2-Funktionen)`, '');
       await run(CA, MIG2);
-      ok((await run(CA, FP)) === fpNew, `QS-14: ${m} – migration_q2 lässt sich nach rollback_q2 erneut einspielen (= schema.sql)`, '');
+      ok((await run(CA, FP)) === fpQ2, `QS-14: ${m} – migration_q2 lässt sich nach rollback_q2 erneut einspielen (= Q2-Stand)`, '');
       await run(CA, RB2); await run(CA, RB); const fpBack = await run(CA, FP);
-      ok(fpBack === fpOld, `QS-10: ${m} – rollback_q2 + rollback_q1 stellen das alte Schema wieder her`, `${fpBack} / ${fpOld}`);
-    } finally { CA.stop(); CN.stop(); CQ.stop(); }
+      ok(fpBack === fpOld, `QS-10: ${m} – rollback_q3 + rollback_q2 + rollback_q1 stellen das alte Schema wieder her`, `${fpBack} / ${fpOld}`);
+    } finally { CA.stop(); CN.stop(); CQ.stop(); CQ2.stop(); }
   }
 });
 
@@ -370,6 +465,74 @@ await scen('QS-15', async () => {
        'QS-15: ohne Q1 bricht migration_q2 mit „Q1 ist nicht eingespielt“ ab, nichts geändert', (r.err || '').slice(0, 120));
     await run(MIG); await run(MIG2);
     ok((await run(FP)) === fpQ2, 'QS-15: B4 -> Q1 -> Q2 in der vorgesehenen Reihenfolge ergibt wieder den Q2-Stand', '');
+  } finally { C.stop(); }
+});
+
+// QS-20 (Paket 3b): Migration und Rollback Q3 – lock_timeout direkt nach begin, Abbruch hinter einem LESER von quest_defs (ACCESS EXCLUSIVE für die
+// Tabellenregel) nach 4,5–6,5 s ohne Rückstände; Vorprüfungen vor jeder Änderung (Q2 vorhanden, Q3 nicht doppelt, Katalog erfüllt die Belohnungsregel);
+// rollback_q2 verweigert, solange Q3 eingespielt ist; Rollback Q3 behält Questzeilen und Gutschriften.
+await scen('QS-20', async () => {
+  for (const [n, txt] of [['Migration Q3', MIG3], ['Rollback Q3', RB3]]) {
+    const kopf = txt.split('\n').filter((l) => l.trim() && !l.startsWith('--'));
+    const m = /^set local lock_timeout = '(\d+)s';$/.exec(kopf[1] || '');
+    ok(kopf[0] === 'begin;' && m && +m[1] === 5 && kopf.filter((l) => /lock_timeout/.test(l)).length === 1 && !kopf.some((l) => /^set (session )?lock_timeout/i.test(l)),
+       `QS-20: ${n} setzt direkt nach begin genau einmal „set local lock_timeout = '5s'“`, kopf.slice(0, 2).join(' | '));
+  }
+  const iVor = MIG3.indexOf('do $pruef$'), iErst = Math.min(...['create or replace', 'alter table', 'lock table', 'create index', 'revoke', 'grant', 'drop '].map((w) => MIG3.indexOf(w)).filter((x) => x >= 0));
+  ok(iVor > 0 && iVor < iErst, 'QS-20: Vorprüfung steht in der Migration vor der ersten Änderung', `${iVor} < ${iErst}`);
+  const C = await startCluster(PORT + 1);
+  const run = async (sql) => { const x = await C.psql(sql); if (x.code) throw new Error(x.err.slice(0, 300)); return x.out; };
+  const blocker = async (name) => { const p = C.psql(`set application_name = '${name}'; begin; lock table public.quest_defs in access share mode; select pg_sleep(60); commit;`);
+    const t0 = Date.now(); while (+(await run(`select count(*) from pg_locks l join pg_stat_activity a using (pid) where a.application_name = '${name}' and l.relation = 'public.quest_defs'::regclass and l.granted`)) === 0) { if (Date.now() - t0 > 10000) throw new Error('Lesesperre nicht gesetzt'); await sleep(30); }
+    return async () => { await run(`select pg_terminate_backend(pid) from pg_stat_activity where application_name = '${name}'`); await p; }; };
+  const timed = async (sql) => { const t1 = Date.now(); const r = await C.psql(sql); return { r, dt: Date.now() - t1 }; };
+  const U = `set role authenticated; set request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000001","role":"authenticated"}';`;
+  try {
+    await run(STUB); await run(altesSchema()); await run(MIG); const fpQ1 = await run(FP);
+    let r = await C.psql(MIG3);
+    ok(r.code !== 0 && /Q2 ist nicht eingespielt/.test(r.err) && (await run(FP)) === fpQ1, 'QS-20: ohne Q2 bricht migration_q3 mit „Q2 ist nicht eingespielt“ ab, nichts geändert', (r.err || '').slice(0, 120));
+    await run(MIG2); const fpQ2 = await run(FP);
+    await run(`insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('tg:qs20_teuer',1,'tag','[{"typ":"kills","basis":1}]','{"xp":5000}'),
+      ('nb:qs20_item',1,'neben','[{"typ":"kills","basis":1}]','{"items":{"rune1":1}}'), ('tg:qs20_a',1,'tag','[{"typ":"kills","basis":1}]','{"xp":[10,20,30,40,50]}')`);
+    r = await C.psql(MIG3);
+    ok(r.code !== 0 && /2 Katalogzeile\(n\) verletzen die Belohnungsregel/.test(r.err) && /nb:qs20_item v1, tg:qs20_teuer v1/.test(r.err) && (await run(`select count(*) from pg_proc where proname = 'quest_belohnung_ok'`)) === '0',
+       'QS-20: Katalogzeilen mit ungültiger Belohnung – migration_q3 bricht verständlich ab (Anzahl und Zeilen genannt), nichts geändert', (r.err || '').slice(0, 160));
+    await run(`delete from public.quest_defs where quest_key in ('tg:qs20_teuer','nb:qs20_item')`);
+    const fpQ2d = await run(FP);
+    let frei = await blocker('QS20_LESER'); let { r: rr, dt } = await timed(MIG3);
+    ok(rr.code !== 0 && /lock timeout/.test(rr.err) && dt >= 4500 && dt < 6500 && (await run(FP)) === fpQ2d,
+       `QS-20: hinter einer offenen Lesetransaktion auf quest_defs bricht migration_q3 nach ${(dt / 1000).toFixed(1)} s ab (lock timeout), Katalog unverändert`, (rr.err || '').slice(0, 120));
+    await frei();
+    const nach = await run(MIG3 + `\nshow lock_timeout;`), fpQ3 = await run(FP);
+    ok(nach.split('\n').pop() === '0' && (await run(`show lock_timeout`)) === '0' && (await run(`select count(*) from pg_constraint where conname = 'quest_defs_belohnung'`)) === '1',
+       'QS-20: ohne Blocker läuft migration_q3 durch; danach gilt in derselben Sitzung und in anderen Verbindungen wieder lock_timeout = 0', nach.split('\n').pop());
+    r = await C.psql(MIG3);
+    ok(r.code !== 0 && /Q3 ist bereits eingespielt/.test(r.err) && (await run(FP)) === fpQ3, 'QS-20: migration_q3 ein zweites Mal – Vorprüfung bricht ab („bereits eingespielt“), nichts geändert', (r.err || '').slice(0, 120));
+    r = await C.psql(RB2);
+    ok(r.code !== 0 && /zuerst supabase\/rollback_q3/.test(r.err) && (await run(FP)) === fpQ3, 'QS-20: rollback_q2 verweigert, solange Q3 eingespielt ist, nichts geändert', (r.err || '').slice(0, 120));
+    // Daten: aktivieren und abschließen, dann Rollback Q3 (mit und ohne Blocker); Questzeilen und Gutschriften bleiben erhalten
+    await run(`insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values ('a2000000-0000-0000-0000-000000000001','qs20@test.de','{"username":"QS20"}',now());
+      insert into public.characters(character_id,account_id,slot_number,character_name,character_data) values ('c2000000-0000-0000-0000-000000000001','a2000000-0000-0000-0000-000000000001',1,'QS20','{}');
+      insert into public.character_confirmed(character_id,level,zaehler) values ('c2000000-0000-0000-0000-000000000001',8,'{"kills":3}');
+      insert into public.quest_pools(periode_typ,quest_key,version,gewicht) values ('tag','tg:qs20_a',1,1);`);
+    const akt = await run(`${U} select public.quest_aktivieren('c2000000-0000-0000-0000-000000000001');`);
+    await run(`update public.character_confirmed set zaehler = '{"kills":4}' where character_id = 'c2000000-0000-0000-0000-000000000001'`);
+    const inst = await run(`select inst_key from public.character_quests where character_id = 'c2000000-0000-0000-0000-000000000001'`);
+    const fertig = await run(`${U} select public.quest_complete('c2000000-0000-0000-0000-000000000001','tg:qs20_a','${inst}');`);
+    const DATEN = `select (select string_agg(quest_key || ':' || status || ':' || stufe, ',') from public.character_quests) || '/' || (select string_agg(rid || ':' || belohnung::text, ',') from public.quest_rewards)`;
+    const vorher = await run(DATEN);
+    ok(/"neu": ?1/.test(akt) && /"belohnung": ?\{"xp": ?20\}/.test(fertig) && /^tg:qs20_a:abgeschlossen:2\//.test(vorher), 'QS-20: nach migration_q3 aktivieren und abschließen (Stufe 2, xp 20)', `${akt} | ${fertig} | ${vorher}`);
+    frei = await blocker('QS20_LESER2'); ({ r: rr, dt } = await timed(RB3));
+    ok(rr.code !== 0 && /lock timeout/.test(rr.err) && dt >= 4500 && dt < 6500 && (await run(FP)) === fpQ3,
+       `QS-20: hinter einer offenen Lesetransaktion auf quest_defs bricht rollback_q3 nach ${(dt / 1000).toFixed(1)} s ab (lock timeout), Katalog unverändert`, (rr.err || '').slice(0, 120));
+    await frei();
+    const nachRb = await run(RB3 + `\nshow lock_timeout;`);
+    ok(nachRb.split('\n').pop() === '0' && (await run(FP)) === fpQ2d && (await run(DATEN)) === vorher,
+       `QS-20: rollback_q3 ohne Blocker = Q2-Stand; Questzeilen und Gutschriften bleiben erhalten (${vorher}), lock_timeout danach 0`, nachRb.split('\n').pop());
+    r = await C.psql(RB3);
+    ok(r.code !== 0 && /Q3 ist nicht eingespielt/.test(r.err) && (await run(FP)) === fpQ2d, 'QS-20: rollback_q3 ohne eingespieltes Q3 bricht ab, nichts geändert', (r.err || '').slice(0, 120));
+    await run(RB2);
+    ok((await run(FP)) === fpQ1, 'QS-20: nach rollback_q3 ist rollback_q2 wieder möglich (= Q1-Stand)', '');
   } finally { C.stop(); }
 });
 
