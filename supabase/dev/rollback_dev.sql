@@ -66,7 +66,7 @@ end $$;
 -- Manifest in einer Zwischentabelle (nur in dieser Transaktion, verschwindet beim Ende). Neuerzeugung: node server/instance/tests/rollback-manifest.mjs;
 -- installation.mjs wird rot, solange das Manifest nicht zum installierten Stand passt.
 -- Umfang: rwi (18 Tabellen mit Spaltenfingerabdruck, 67 Funktionen mit Signatur und Fingerabdruck aus Sprache, Rückgabetyp, SECURITY, Volatilität, search_path,
--- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 56 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen). Jede Abweichung (zusätzlich ODER
+-- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 61 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen; Quest Paket 3a: 5 Funktionen). Jede Abweichung (zusätzlich ODER
 -- verändert/ersetzt) bricht ab. Nicht abgedeckt: von Hand ergänzte Constraints, Kommentare, Standardwerte, ACLs, Eigentümer.
 create temp table rw_manifest(kind text not null, entry text not null) on commit drop;
 insert into rw_manifest(kind, entry) values
@@ -158,7 +158,7 @@ insert into rw_manifest(kind, entry) values
     ('ptab','account_entitlements=352016b130e64ddbae2e34f5ac893264'),
     ('ptab','audit_log=bf60161677bcc64b5afa0ed148d1eb10'),
     ('ptab','character_backups=3bc64991c91f6c5be45f40fc85567a83'),
-    ('ptab','character_confirmed=5f20bc9f474e96101cfa6501cff95de2'),
+    ('ptab','character_confirmed=c24ff4023bb4dfda8eea2bde93d1a9d0'),
     ('ptab','character_quests=ff4d906d8cc671921ae31555a9bb0290'),
     ('ptab','characters=07076469360970d9387a55841bdd7b09'),
     ('ptab','npc_defs=2abb7048fdf26c5f3d3ebb95a654ca1f'),
@@ -173,7 +173,7 @@ insert into rw_manifest(kind, entry) values
     ('ptab','quest_rotation=0fc6d0d0082ee9307ef3ff2f72ce8094'),
     ('pfn','audit_entitlement()=9d67bb22c7e5405fa7d8307f98138045'),
     ('pfn','backup_character()=94dd9d87677b843cae5be4de12c5d3c2'),
-    ('pfn','character_confirmed_guard()=1576e71df15acce2e168e34546272e6c'),
+    ('pfn','character_confirmed_guard()=250a84a00c8a113320935c85bebb846a'),
     ('pfn','character_quests_guard()=f920db4a25eb0df574a32aecbfb9f88a'),
     ('pfn','create_character(p_slot integer, p_name text, p_data jsonb)=8e6f9d4ca47f2127d7dc9a838c3b5bd4'),
     ('pfn','delete_account(p_confirm text)=0cc4b1d04a35f97fda6c4bafa96c343f'),
@@ -197,12 +197,16 @@ insert into rw_manifest(kind, entry) values
     ('pfn','purge_account_backups(p_account uuid)=a4f611ba71935c9b7c0d0a95d389f3fa'),
     ('pfn','purge_expired_backups()=3fdff8cca7857bfa7746bf4e8580f783'),
     ('pfn','quest_bereich(p_key text)=f79630895a253b52b7a6879b35436251'),
+    ('pfn','quest_clientwert(p_data jsonb, p_key text)=3bc6dfecbed616a6ecfc047580862eeb'),
     ('pfn','quest_defs_guard()=56e4b5c818b39be8f5745b44bdf4e27c'),
     ('pfn','quest_inst_datum(p_inst text)=57f0cff5adc8ed9fcba2a9df803f7b17'),
     ('pfn','quest_inst_ok(p_key text, p_inst text)=f247df465f3e94da3757b5748b6c1328'),
+    ('pfn','quest_level_sekunden(p_level integer)=42636c2de4772d6bf5982b887e52fe66'),
+    ('pfn','quest_nach_speichern(p_id uuid, p_data jsonb)=b108de7572f8be15da1993492b285b32'),
     ('pfn','quest_periode_datum(p_typ text, p_t timestamp with time zone)=ca384038a70e0c5070ded020923d5b5f'),
     ('pfn','quest_periode_start(p_datum date)=cee7965cceaf41267bd5b7747d7dc3ff'),
     ('pfn','quest_pools_guard()=b91b68fefc2b53265ca4fadcd07eea49'),
+    ('pfn','quest_raten()=a5d3ef9e84b2970d1afa4fd11e96617a'),
     ('pfn','quest_rewards_guard()=ca8f54ac6f6752badf929c43007f851e'),
     ('pfn','quest_rotation_guard()=d0c337fdd865369dba5e67047137989a'),
     ('pfn','quest_rotation_sichern(p_typ text, p_datum date)=17c8eea30c6f46fe78db71f5cf4ac0da'),
@@ -210,6 +214,7 @@ insert into rw_manifest(kind, entry) values
     ('pfn','quest_state(p_character uuid)=9b8c53701367df0e2599e3024ad26ba8'),
     ('pfn','quest_stufe(p_level integer)=e35e5091280138434977449aaa64b7ad'),
     ('pfn','quest_zaehler_ok(p jsonb)=685ab34005c31db5686f24babf48c544'),
+    ('pfn','quest_zeit_ok(p jsonb)=a9811fff27758fa44cacfcf951b5d67c'),
     ('pfn','quest_ziele_ok(p jsonb)=66f3a4b7adfa461cb2c9f7d259d3b3de'),
     ('pfn','rw_ops_register_engine(p_operator uuid, p_version text, p_state_schema integer, p_note text)=687f17641f03697bda8770083fca1fd2'),
     ('pfn','rw_ops_resume(p_fight bigint, p_round integer, p_operator uuid, p_note text, p_engine text)=5a13f23e49d359008a371850370b4990'),
@@ -224,7 +229,7 @@ insert into rw_manifest(kind, entry) values
     ('pfn','rw_worker_tick()=1ee07a7d18844f97bfc79d5739650ed9'),
     ('pfn','safe_class(d jsonb)=246302a8abe70e61c65d0b4c220bc10f'),
     ('pfn','safe_level(d jsonb)=680bfcc830cc10ab400a6b2ff3ffc296'),
-    ('pfn','save_character(p_id uuid, p_expected_version integer, p_data jsonb)=bac1020118cd51c9160ec454563a493b'),
+    ('pfn','save_character(p_id uuid, p_expected_version integer, p_data jsonb)=475d7fa310e8c7dc24961a951e504a70'),
     ('pfn','touch_login()=f6e44e1725cfc2ee922cae219bd7548e'),
     ('pfn','username_available(p_name text)=046473c6a95e013f43fadf4278a41d14'),
     ('trg','fights.fights_end'),

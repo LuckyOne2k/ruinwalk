@@ -872,7 +872,8 @@ select tap.ok((select position('quest_rotation_sichern(''tag''' in prosrc) > 0
                  from pg_proc where oid = 'public.quest_state(uuid)'::regprocedure),
               'quest_state: Rotation -> Profil (key share) -> Charakter (key share), keine Beratungssperre, keine Zeilensperre zum Schreiben');
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like any(array['quest%','character_quests_guard','character_confirmed_guard','npc_defs_guard'])
-                and p.proname not in ('quest_bereich','quest_ziele_ok','quest_inst_ok','quest_inst_datum','quest_zaehler_ok','quest_periode_datum','quest_periode_start','quest_stufe','quest_rotation_wahl')
+                and p.proname not in ('quest_bereich','quest_ziele_ok','quest_inst_ok','quest_inst_datum','quest_zaehler_ok','quest_periode_datum','quest_periode_start','quest_stufe','quest_rotation_wahl',
+                                      'quest_zeit_ok','quest_raten','quest_level_sekunden','quest_clientwert')   -- reine Rechenfunktionen ohne Tabellenzugriff (Paket 3a)
                 and not (p.prosecdef and p.proconfig::text like '%search_path=public, pg_temp%')),0::bigint,'Quest-Funktionen mit Rechten: SECURITY DEFINER mit festem search_path');
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'quest%' and p.proname <> 'quest_state'
                 and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('anon',p.oid,'execute'))),0::bigint,'Nur quest_state ist für Clients ausführbar');
@@ -946,10 +947,13 @@ select tap.ok((select count(*) = 4 and count(*) filter (where rid='st:test.9|ein
 select tap.ok((select bool_and((status='endgueltig') = (rid in ('st:test.3|einmalig','st:test.6|einmalig'))) and bool_and(status <> 'endgueltig' or rid='st:test.3|einmalig' or bis < zeit) from qs2g),
               'quest_state: endgueltig genau dort, wo gespeichert endgueltig oder im_spielstand mit Fristende vor der Serverzeit');
 select tap.as_admin();
+-- Paket 3a: Speichern schreibt den Status nach Fristende fest (nur aus gespeichertem Status + Serverzeit); vor Fristende und Clientangaben ändern nichts
 select tap.is((select string_agg(rid||'='||status, ',' order by rid) from public.quest_rewards where character_id='c2000000-0000-0000-0000-0000000000c2'),
-              'st:test.3|einmalig=endgueltig,st:test.4|einmalig=im_spielstand,st:test.5|einmalig=offen,st:test.6|einmalig=im_spielstand',
-              'quest_state und Speichern ändern keinen gespeicherten Gutschriftstatus (abgeleiteter Wert bleibt Anzeige)');
-select tap.is((select count(*) from public.character_confirmed where character_id='c2000000-0000-0000-0000-0000000000c2'),0::bigint,'Speichern erzeugt keine bestätigten Werte (K2)');
+              'st:test.3|einmalig=endgueltig,st:test.4|einmalig=im_spielstand,st:test.5|einmalig=verfallen,st:test.6|einmalig=endgueltig',
+              'Speichern schreibt nur abgelaufene Gutschriften fest (im_spielstand -> endgueltig, offen -> verfallen), Clientangaben ignoriert (Paket 3a)');
+select tap.ok((select level is not null and not exists (select 1 from jsonb_object_keys(zaehler) k where not public.quest_raten() ? k)
+                 from public.character_confirmed where character_id='c2000000-0000-0000-0000-0000000000c2'),
+              'Speichern legt bestätigte Werte nur aus der Positivliste an, keine Gutschrift-/Questfelder (Paket 3a statt K2-Sperre)');
 select tap.is((select pronargs from pg_proc where oid='public.quest_state(uuid)'::regprocedure),1::smallint,'quest_state hat nur den Charakter als Parameter (kein Status, keine Zeit vom Client)');
 
 -- 20i. Löschen: Kaskade über Charakter und Konto entfernt alle Questdaten (trotz Lösch-Sperren der Trigger)
@@ -961,5 +965,274 @@ select tap.is((select count(*) from public.character_quests where character_id='
 delete from auth.users where id in ('a1000000-0000-0000-0000-0000000000a1','a2000000-0000-0000-0000-0000000000a2');
 select tap.is((select count(*) from public.character_quests where character_id in ('c2000000-0000-0000-0000-0000000000c2','c3000000-0000-0000-0000-0000000000c3')),0::bigint,'Konto löschen entfernt die Questdaten aller Charaktere (Kaskade)');
 select tap.ok((select count(*) from public.quest_rotation) >= 2 and (select count(*) from public.quest_defs) > 0,'Globale Daten (Katalog, Rotation) bleiben beim Löschen von Konten erhalten');
+
+-- ===== 21. Quests – Paket 3a: bestätigte Werte beim Speichern (quest_nach_speichern; docs/QUEST_PAKET3A_BERICHT.md) =====
+-- Zeitablauf wird simuliert, indem die gespeicherten Zeitbezüge (und Protokollzeiten) des Charakters zurückgesetzt werden: Budget und Drosselung hängen
+-- nur von (jetzt - t_k) ab. Das Zurücksetzen umgeht den Wächter (session_replication_role, nur Testgerüst als Superuser).
+select tap.as_admin();
+create schema t21; grant usage on schema t21 to public;
+create function t21.vorspulen(p_c uuid, p_s numeric) returns void language plpgsql as $$
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update public.character_confirmed set zeit = (select jsonb_object_agg(key, round((value #>> '{}')::numeric - p_s, 6)) from jsonb_each(zeit)) where character_id = p_c;
+  update public.quest_audit set at = at - make_interval(secs => p_s::double precision) where character_id = p_c;
+  perform set_config('session_replication_role', 'origin', true);
+end $$;
+-- Speichern mit der aktuellen Version (läuft mit der Rolle des Aufrufers)
+create function t21.sp(p_c uuid, p_d jsonb) returns int language sql as $$
+  select public.save_character(p_c, coalesce((select version from public.characters where character_id = p_c), 1), p_d) $$;
+create function t21.z(p_c uuid, p_k text) returns numeric language sql as $$ select (zaehler->>p_k)::numeric from public.character_confirmed where character_id = p_c $$;
+create function t21.audit(p_c uuid, p_k text) returns bigint language sql as $$
+  select count(*) from public.quest_audit where character_id = p_c and grund = 'bestaetigung_rueckstand' and detail->>'schluessel' = p_k $$;
+grant execute on all functions in schema t21 to public;
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
+ ('a2100000-0000-0000-0000-0000000000a1','q21a@test.de','{"username":"Q21_A"}',now()),
+ ('a2100000-0000-0000-0000-0000000000b2','q21b@test.de','{"username":"Q21_B"}',now()),
+ ('a2100000-0000-0000-0000-0000000000c3','q21c@test.de','{"username":"Q21_C"}',now());
+insert into public.account_entitlements(account_id,entitlement_type,status) values ('a2100000-0000-0000-0000-0000000000a1','third_character_slot','active');
+insert into public.characters(character_id,account_id,slot_number,character_name,character_data,created_at) values
+ ('c2100000-0000-0000-0000-0000000000a1','a2100000-0000-0000-0000-0000000000a1',1,'K1','{"lv":1}',now()-interval '1 day'),
+ ('c2100000-0000-0000-0000-0000000000a2','a2100000-0000-0000-0000-0000000000a1',2,'K2','{"lv":1}',now()-interval '100 seconds'),
+ ('c2100000-0000-0000-0000-0000000000a3','a2100000-0000-0000-0000-0000000000a1',3,'K3','{"lv":1}',now()-interval '1 day'),
+ ('c2100000-0000-0000-0000-0000000000b1','a2100000-0000-0000-0000-0000000000b2',1,'KB1','{"lv":1}',now()-interval '30 days'),
+ ('c2100000-0000-0000-0000-0000000000b2','a2100000-0000-0000-0000-0000000000b2',2,'KB2','{"lv":1}',now()-interval '30 days'),
+ ('c2100000-0000-0000-0000-0000000000c1','a2100000-0000-0000-0000-0000000000c3',1,'KC1','{"lv":1}',now()-interval '30 days'),
+ ('c2100000-0000-0000-0000-0000000000c2','a2100000-0000-0000-0000-0000000000c3',2,'KC2','{"lv":1}',now()-interval '30 days');
+update public.account_entitlements set status='refunded' where account_id='a2100000-0000-0000-0000-0000000000a1';
+
+-- 21a. Konstanten: Positivliste, Raten, Level-Kosten, Clientwert
+select tap.is((select count(*) from jsonb_object_keys(public.quest_raten())),43::bigint,'Positivliste: 43 Schlüssel (kills, kt 5, nodes 6, col 25, crafted 5, walk)');
+select tap.ok(public.quest_raten() @> '{"kills":150,"kt.normal":150,"kt.rare":40,"kt.elite":15,"kt.boss":6,"kt.area":4,"nodes.erz":300,"col.stock":1500,"col.feder":1500,"col.drachenschuppe":200,"col.trank":200,"crafted.axt":300,"crafted.rune1":300,"walk":25000}'
+              and not public.quest_raten() ?| array['night','faints','kb','col.fake','crafted.axt|schwer|x','level'],'Positivliste: Raten je Stunde wie vorgegeben, keine sonstigen Schlüssel');
+select tap.ok(public.quest_level_sekunden(1) = 16 and public.quest_level_sekunden(7) = 112 and public.quest_level_sekunden(8) = 72 and public.quest_level_sekunden(16) = 92.16
+              and round(public.quest_level_sekunden(26), 6) = round(26 * 144000 / 37000.0, 6) and public.quest_level_sekunden(37) < public.quest_level_sekunden(38) * 2 and public.quest_level_sekunden(38) = 136.8
+              and public.quest_level_sekunden(49) = 176.4 and public.quest_level_sekunden(50) is null and public.quest_level_sekunden(0) is null,
+              'Level-Kosten: L·40/XPH(Stufe von L) Stunden, XPH 9000/16000/25000/37000/40000, Stufengrenzen 1/8/16/26/38, ab 50 kein Schritt');
+select tap.ok((select sum(public.quest_level_sekunden(g)) from generate_series(1,49) g) between 5700 and 5900,'Level-Kosten: 1 -> 50 dauert insgesamt etwa 1,6 h (Level-Schutz wirkt nur kurz)');
+select tap.ok(public.quest_clientwert('{"stats":{"walk":12.9}}','walk') = 12 and public.quest_clientwert('{"stats":{"kills":5.0}}','kills') = 5
+              and public.quest_clientwert('{"stats":{"kills":5.5}}','kills') is null and public.quest_clientwert('{"stats":{"kills":-1}}','kills') is null
+              and public.quest_clientwert('{"stats":{"kills":"5"}}','kills') is null and public.quest_clientwert('{"stats":{"kills":1e12}}','kills') is null
+              and public.quest_clientwert('{"stats":{"kills":999999999999}}','kills') = 999999999999 and public.quest_clientwert('{"stats":[1]}','kills') is null
+              and public.quest_clientwert('{"stats":{"col":"x"}}','col.stock') is null and public.quest_clientwert('{"stats":{"col":{"stock":{"a":1}}}}','col.stock') is null
+              and public.quest_clientwert('{"kills":5}','kills') is null and public.quest_clientwert('{"stats":{"kills":null}}','kills') is null
+              and public.quest_clientwert('{"stats":{"kills":true}}','kills') is null and public.quest_clientwert('{"stats":{"walk":1e400}}','walk') is null,
+              'Clientwert: nur Zahlen >= 0, ganzzahlig (walk abgerundet), < 10^12, aus stats; alles andere verworfen, ohne Fehler');
+
+-- 21b. Erste Bestätigung (E1): Startstand aus gültigen Clientwerten der Positivliste, unbekannte/ungültige verworfen; Level ab 1 mit Bucket ab Erstellung (F2)
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"foo":5,"stats":{"kills":500,"walk":1234.9,"night":40,"col":{"stock":30,"fake":99,"holz":"7"},"nodes":{"erz":-4,"stein":2.5},"crafted":{"axt":2,"axt|schwer|x":5},"kt":{"boss":1e15,"rare":3}}}') = 2,
+              'E1: Speichern mit gemischten (auch ungültigen) Werten gelingt (F3)');
+select tap.is((select count(*) from public.character_confirmed),1::bigint,'Eigene bestätigte Werte für den Spieler lesbar (nach dem ersten Speichern)');
+select tap.as_admin();
+select tap.is((select zaehler from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a1'),
+              (select jsonb_object_agg(k, 0) from jsonb_object_keys(public.quest_raten()) k) || '{"kills":500,"walk":1234,"col.stock":30,"crafted.axt":2,"kt.rare":3}'::jsonb,
+              'E1: Startstand = gültige Clientwerte (walk abgerundet); ungültige (Text, negativ, Kommazahl, zu groß) und fehlende Schlüssel = 0');
+select tap.ok((select not (zaehler ?| array['foo','night','col.fake','crafted.axt|schwer|x']) from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a1'),'E1: unbekannte Schlüssel und Ausrüstungs-IDs werden nicht übernommen');
+select tap.ok((select level = 3 and (select count(distinct value) from jsonb_each(zeit) where key <> 'level') = 1 and zeit ? 'level'
+                  and (zeit->>'level')::numeric <= extract(epoch from aktualisiert_am) and (zeit->>'kills')::numeric = round(extract(epoch from aktualisiert_am), 6)
+                 from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a1'),'E1/F2: Level 1 -> 3 über den Bucket (Charakter 1 Tag alt), Zeitbezug je Schlüssel = Zeitpunkt der Bestätigung');
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select tap.is(t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":600}}'),3,'Sofort erneut speichern gelingt');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','kills'),500::numeric,'Rate: ohne verstrichene Zeit keine Übernahme (kein zweiter Startstand)');
+
+-- E1 nur beim Anlegen der Zeile: ein Schlüssel, der in einer bestehenden Zeile fehlt (Zeile vor Paket 3a oder vom Server angelegt), beginnt bei 0
+select tap.as_admin();
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values ('a2100000-0000-0000-0000-0000000000d4','q21d@test.de','{"username":"Q21_D"}',now());
+insert into public.characters(character_id,account_id,slot_number,character_name,character_data,created_at) values ('c2100000-0000-0000-0000-0000000000d1','a2100000-0000-0000-0000-0000000000d4',1,'KD1','{"lv":1}',now()-interval '30 days');
+insert into public.character_confirmed(character_id,level,zaehler) values ('c2100000-0000-0000-0000-0000000000d1',10,'{"kills":1}');
+select tap.as_user('a2100000-0000-0000-0000-0000000000d4');
+select t21.sp('c2100000-0000-0000-0000-0000000000d1','{"lv":30,"stats":{"kills":900,"col":{"stock":5000}}}');
+select tap.as_admin();
+select tap.ok((select (zaehler->>'col.stock')::int = 0 and (zaehler->>'kills')::int = 1 and level = 10 and zeit ? 'col.stock' and zeit ? 'kills' and zeit ? 'level' and (select count(*) from jsonb_object_keys(zaehler)) = 43
+                 from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000d1'),
+              'E1 nur beim Anlegen: bestehende Zeile ohne Schlüssel/Zeitbezug -> neuer Schlüssel startet bei 0, Bucket beginnt jetzt (kein Nachreichen ungebremst)');
+select t21.vorspulen('c2100000-0000-0000-0000-0000000000d1', 3600);
+select tap.as_user('a2100000-0000-0000-0000-0000000000d4');
+select t21.sp('c2100000-0000-0000-0000-0000000000d1','{"lv":30,"stats":{"kills":900,"col":{"stock":5000}}}');
+select tap.as_admin();
+select tap.ok(t21.z('c2100000-0000-0000-0000-0000000000d1','col.stock') = 1500 and t21.z('c2100000-0000-0000-0000-0000000000d1','kills') = 151
+              and (select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000d1') > 10,
+              'E1 nur beim Anlegen: danach holt der Wert mit der Rate auf (verzögert, nicht verloren)');
+delete from auth.users where id='a2100000-0000-0000-0000-0000000000d4';
+
+-- 21c. Ratenbegrenzung, Rückstand und Protokoll
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a1', 3600);
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000,"walk":1234}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','kills'),650::numeric,'Rate: nach 1 h höchstens R·1 h (kills +150), der Rest bleibt Rückstand (gekürzt, nicht abgelehnt)');
+select tap.is((select (character_data->'stats'->>'kills')::int from public.characters where character_id='c2100000-0000-0000-0000-0000000000a1'),100000,'F3: der Spielstand selbst wird unverändert gespeichert');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":10}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','kills'),650::numeric,'Werte steigen nur: kleinerer Clientwert lässt den bestätigten Wert stehen');
+select tap.as_admin();
+select tap.is(t21.audit('c2100000-0000-0000-0000-0000000000a1','kills'),1::bigint,'Protokoll: Rückstand > R·1 h wird in quest_audit vermerkt');
+select tap.ok((select detail @> '{"schluessel":"kills","client":100000,"bestaetigt":650,"rate_h":150}' from public.quest_audit where character_id='c2100000-0000-0000-0000-0000000000a1' and detail->>'schluessel'='kills'),'Protokoll: Eintrag mit Schlüssel, Clientwert, bestätigtem Wert und Rate');
+select tap.is((select count(*) from public.quest_audit where character_id='c2100000-0000-0000-0000-0000000000a1' and detail->>'schluessel' <> 'kills'),0::bigint,'Protokoll: kein Eintrag für Schlüssel ohne großen Rückstand');
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000}}');
+select tap.as_admin();
+select tap.is(t21.audit('c2100000-0000-0000-0000-0000000000a1','kills'),1::bigint,'Protokoll gedrosselt: innerhalb einer Stunde kein zweiter Eintrag je Schlüssel');
+select t21.vorspulen('c2100000-0000-0000-0000-0000000000a1', 3601);
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000}}');
+select tap.as_admin();
+select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000a1','kills') = 2 and t21.z('c2100000-0000-0000-0000-0000000000a1','kills') = 800,'Protokoll: nach einer Stunde wieder ein Eintrag; Rate erneut +150');
+-- 12-h-Puffer
+select t21.vorspulen('c2100000-0000-0000-0000-0000000000a1', 172800);
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','kills'),2600::numeric,'12-h-Puffer: nach 48 h Pause höchstens R·12 h (+1800), nicht R·48 h');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','kills'),2600::numeric,'12-h-Puffer: danach ist das Budget verbraucht');
+-- walk (E3: 25.000 m/h). walk wurde seit dem Startstand nicht gemeldet: angespart sind höchstens 12 h (Puffer), nicht die ganzen ~55 h
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000,"walk":9999999.7}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','walk'),301234::numeric,'E3/Puffer: lange nicht gemeldeter Schlüssel bekommt höchstens 25.000 m × 12 h');
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a1', 3600);
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000,"walk":9999999.7}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000a1','walk'),326234::numeric,'E3: walk höchstens 25.000 m je Stunde');
+-- clock_timestamp (nicht Transaktionsbeginn): innerhalb EINER Transaktion zählt die verstrichene Zeit
+begin;
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000,"walk":9999999}}');
+select t21.z('c2100000-0000-0000-0000-0000000000a1','walk') as walk0 \gset
+select pg_sleep(1.2);
+select t21.sp('c2100000-0000-0000-0000-0000000000a1','{"lv":3,"stats":{"kills":100000,"walk":9999999}}');
+select tap.ok(t21.z('c2100000-0000-0000-0000-0000000000a1','walk') - :walk0 between 7 and 30,'Zeit aus clock_timestamp(): 1,2 s in derselben Transaktion ergeben ~8 m Budget (mit now() wären es 0)');
+commit;
+
+-- 21d. Level-Bucket (F2)
+select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}') > 0,'Level: frischer Charakter speichert lv 50');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),4::smallint,'Level: 100 s nach Erstellung bestätigt bis Level 4 (16+32+48 s), nicht 50');
+select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),4::smallint,'Level: sofort erneut speichern bringt keinen Aufstieg');
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a2', 64);
+select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000a2','level') = 1,'Level: großer Rückstand (> 1 h Levelzeit) wird protokolliert');
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: 64 s später genau ein Level mehr (Kosten L4 = 64 s)');
+select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":2}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: kleineres Clientlevel senkt das bestätigte Level nicht');
+select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":5,"stats":{"kills":100000}}');
+select tap.as_admin();
+select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000a2','kills') = 1 and t21.audit('c2100000-0000-0000-0000-0000000000a2','level') = 1,
+              'QA: Drosselung gilt je Schlüssel – ein Level-Eintrag in derselben Stunde verhindert den Eintrag für kills nicht');
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a2', 43200);
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":"50"}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),50::smallint,'Level: nach 12 h Budget bis Level 50 (LV_CAP), nicht darüber');
+select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
+select t21.sp('c2100000-0000-0000-0000-0000000000b1','{"lv":40,"stats":{"kills":3}}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),40::smallint,'Level: alter Charakter (30 Tage) wird beim ersten Speichern bis Level 40 bestätigt (~70 min Levelzeit < 12-h-Puffer)');
+select t21.sp('c2100000-0000-0000-0000-0000000000b1','{"lv":99999,"stats":{"kills":3}}');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),50::smallint,'Level (bekanntes Risiko): beim alten Charakter reicht der restliche 12-h-Puffer bis Level 50 (Level-Schutz wirkt nur ~1,6 h)');
+
+-- 21e. Testmodus: nichts übernehmen, Zeitbezüge bleiben stehen
+select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000b2','{"lv":30,"test":true,"stats":{"kills":50}}') > 0,'Testmodus: Speichern gelingt');
+select tap.as_admin();
+select tap.is((select count(*) from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b2'),0::bigint,'Testmodus: es entstehen keine bestätigten Werte');
+select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
+select t21.sp('c2100000-0000-0000-0000-0000000000b2','{"lv":1,"test":false,"stats":{"kills":50}}');
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000b2', 3600);
+create temp table t21_vor as select zeit, zaehler, level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b2';
+select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
+select t21.sp('c2100000-0000-0000-0000-0000000000b2','{"lv":50,"test":true,"stats":{"kills":1000,"walk":5000}}');
+select tap.as_admin();
+select tap.ok((select c.zeit = v.zeit and c.zaehler = v.zaehler and c.level = v.level from public.character_confirmed c, t21_vor v where c.character_id='c2100000-0000-0000-0000-0000000000b2'),'Testmodus: Werte, Level und Zeitbezüge bleiben unverändert');
+select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
+select t21.sp('c2100000-0000-0000-0000-0000000000b2','{"lv":1,"stats":{"kills":1000}}');
+select tap.is(t21.z('c2100000-0000-0000-0000-0000000000b2','kills'),200::numeric,'Testmodus: das angesparte Budget bleibt erhalten (danach +150 wie ohne Testmodus)');
+
+-- 21f. Häufiges Speichern (alle 10 s über 1 h): Grenze hält, ehrliches Spiel wird nicht gebremst
+select tap.as_user('a2100000-0000-0000-0000-0000000000c3');
+select t21.sp('c2100000-0000-0000-0000-0000000000c1','{"lv":1,"stats":{"kills":0}}');
+select t21.sp('c2100000-0000-0000-0000-0000000000c2','{"lv":1,"stats":{"kills":0,"walk":0,"col":{"stock":0}}}');
+select tap.as_admin();
+create temp table t21_lag(i int, lag numeric); grant all on t21_lag to public;
+do $$ declare i int; begin
+  for i in 1..360 loop
+    perform tap.as_admin();
+    perform t21.vorspulen('c2100000-0000-0000-0000-0000000000c1', 10); perform t21.vorspulen('c2100000-0000-0000-0000-0000000000c2', 10);
+    perform tap.as_user('a2100000-0000-0000-0000-0000000000c3');
+    perform t21.sp('c2100000-0000-0000-0000-0000000000c1', jsonb_build_object('lv', 1, 'stats', jsonb_build_object('kills', i * 1000)));
+    perform t21.sp('c2100000-0000-0000-0000-0000000000c2', jsonb_build_object('lv', 1, 'stats', jsonb_build_object('kills', i / 3, 'walk', i * 13.9, 'col', jsonb_build_object('stock', i))));
+    insert into t21_lag values (i, greatest(i / 3 - t21.z('c2100000-0000-0000-0000-0000000000c2', 'kills'), floor(i * 13.9) - t21.z('c2100000-0000-0000-0000-0000000000c2', 'walk'), i - t21.z('c2100000-0000-0000-0000-0000000000c2', 'col.stock')));
+  end loop;
+  perform tap.as_admin();
+end $$;
+select tap.ok(t21.z('c2100000-0000-0000-0000-0000000000c1','kills') between 149 and 151,'Häufiges Speichern (360 × alle 10 s, je +1000 kills): nach 1 h nur ~R·1 h (150) bestätigt');
+select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000c1','kills') between 1 and 2,'Häufiges Speichern: Protokoll bleibt gedrosselt (höchstens 1 je Stunde)');
+select tap.ok(t21.z('c2100000-0000-0000-0000-0000000000c2','kills') = 120 and t21.z('c2100000-0000-0000-0000-0000000000c2','walk') = 5004 and t21.z('c2100000-0000-0000-0000-0000000000c2','col.stock') = 360,
+              'Ehrliches Spiel (120 kills/h, 5 km/h, 360 Holzstöcke/h) ist nach 1 h vollständig bestätigt');
+select tap.ok((select max(lag) <= 1 from t21_lag),'Ehrliches Spiel: Rückstand während der Stunde nie größer als 1');
+select tap.is((select count(*) from public.quest_audit where character_id='c2100000-0000-0000-0000-0000000000c2'),0::bigint,'Ehrliches Spiel erzeugt keine Protokolleinträge');
+
+-- 21g. Rechte, Identität, gesperrter Platz
+select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
+select tap.throws($$select public.quest_nach_speichern('c2100000-0000-0000-0000-0000000000a1','{"stats":{"kills":999999}}')$$,'permission denied|42501','Client kann die interne Funktion nicht aufrufen');
+select tap.throws($$update public.character_confirmed set zeit='{}'$$,'permission denied|42501','Client schreibt keine Zeitbezüge');
+select tap.throws($$select t21.sp('c2100000-0000-0000-0000-0000000000a3','{"lv":50,"stats":{"kills":5}}')$$,'character_locked','Platz 3 ohne Berechtigung: Speichern abgelehnt');
+select tap.as_admin();
+create temp table t21_a1 as select zaehler, zeit, level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a1';
+select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
+select tap.throws($$select public.save_character('c2100000-0000-0000-0000-0000000000a1',1,'{"lv":50,"stats":{"kills":999999}}')$$,'version_conflict','Fremder Charakter: Speichern abgelehnt (gleiche Meldung wie unbekannt)');
+select tap.is((select count(*) from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a1'),0::bigint,'Fremder Spieler sieht keine bestätigten Werte des anderen Kontos');
+select tap.as_anon();
+select tap.throws($$select public.quest_nach_speichern('c2100000-0000-0000-0000-0000000000a1','{}')$$,'permission denied|42501','Anonym kann die interne Funktion nicht aufrufen');
+select tap.throws($$select public.save_character('c2100000-0000-0000-0000-0000000000a1',1,'{"lv":50}')$$,'permission denied|42501','Anonym kann nicht speichern');
+select tap.as_service();
+select tap.throws($$select public.quest_nach_speichern('c2100000-0000-0000-0000-0000000000a1','{}')$$,'permission denied|42501','service_role kann die interne Funktion nicht aufrufen (beide Rechte-Modi)');
+select tap.as_admin();
+select tap.ok(not exists (select 1 from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a3'),'Platz 3 gesperrt: keine bestätigten Werte entstanden');
+select tap.ok((select c.zaehler = v.zaehler and c.zeit = v.zeit and c.level = v.level from public.character_confirmed c, t21_a1 v where c.character_id='c2100000-0000-0000-0000-0000000000a1'),'Fremdes Speichern und fremder Aufruf ändern die bestätigten Werte nicht');
+select tap.ok(not has_function_privilege('authenticated','public.quest_nach_speichern(uuid,jsonb)','execute') and not has_function_privilege('anon','public.quest_nach_speichern(uuid,jsonb)','execute')
+              and not has_function_privilege('service_role','public.quest_nach_speichern(uuid,jsonb)','execute')
+              and (select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid='public.quest_nach_speichern(uuid,jsonb)'::regprocedure),
+              'quest_nach_speichern: SECURITY DEFINER mit festem search_path, für authenticated, anon und service_role nicht ausführbar');
+-- Identität aus auth.uid(): auch über den Eigentümer aufgerufen nur für den eigenen Charakter (sonst not_found, nichts geändert)
+select tap.throws($$select public.quest_nach_speichern('c2100000-0000-0000-0000-0000000000a1','{}')$$,'not_authenticated','Ohne Anmeldung (auth.uid() leer) bricht die interne Funktion ab');
+select '' from (select set_config('request.jwt.claims', json_build_object('sub','a2100000-0000-0000-0000-0000000000b2','role','authenticated')::text, false)) x;
+select tap.throws($$select public.quest_nach_speichern('c2100000-0000-0000-0000-0000000000a1','{"stats":{"kills":999999}}')$$,'not_found','Interne Funktion: fremder Charakter -> not_found (Identität nie aus Parametern)');
+select tap.as_admin();
+-- Wächter: Zeitbezüge steigen nur, Format geprüft
+select tap.throws($$update public.character_confirmed set zeit = zeit || jsonb_build_object('kills', (zeit->>'kills')::numeric - 1) where character_id='c2100000-0000-0000-0000-0000000000a1'$$,'confirmed_only_increases','Wächter: Zeitbezug sinkt nie');
+select tap.throws($$update public.character_confirmed set zeit = zeit - 'kills' where character_id='c2100000-0000-0000-0000-0000000000a1'$$,'confirmed_only_increases','Wächter: Zeitbezug verschwindet nie');
+select tap.throws($$insert into public.character_confirmed(character_id,zeit) values ('c2100000-0000-0000-0000-0000000000a3','{"kills":"morgen"}')$$,'23514','Zeitbezug muss eine Zahl sein');
+select tap.throws($$insert into public.character_confirmed(character_id,zeit) values ('c2100000-0000-0000-0000-0000000000a3','{"kills":1.1234567}')$$,'23514','Zeitbezug höchstens 6 Nachkommastellen');
+select tap.throws($$insert into public.character_confirmed(character_id,zeit) values ('c2100000-0000-0000-0000-0000000000a3','{"Kills!":1}')$$,'23514','Zeitbezug: Schlüsselformat wie im Zählerregister');
+select tap.throws($$update public.character_confirmed set zeit = zeit || '{"kills":"morgen"}' where character_id='c2100000-0000-0000-0000-0000000000a1'$$,'23514|invalid input syntax','Zeitbezug: ungültiger Wert wird auch beim Ändern abgelehnt');
+select tap.lives($$update public.character_confirmed set zeit = zeit || jsonb_build_object('kills', (zeit->>'kills')::numeric + 1) where character_id='c2100000-0000-0000-0000-0000000000a1'$$,'Wächter: steigender Zeitbezug erlaubt');
+-- Statisch: Aufruf erst nach dem Update, Sperre vor der Zeit
+select tap.ok((select position('for key share' in prosrc) < position('account_id = uid for update' in prosrc)
+                  and position('account_id = uid for update' in prosrc) < position('update public.characters' in prosrc)
+                  and position('update public.characters' in prosrc) < position('if v is null then raise' in prosrc)
+                  and position('if v is null then raise' in prosrc) < position('perform public.quest_nach_speichern(p_id, d)' in prosrc)
+                  and position('perform public.quest_nach_speichern(p_id, d)' in prosrc) < position('return v;' in prosrc)
+                 from pg_proc where oid='public.save_character(uuid,int,jsonb)'::regprocedure),
+              'save_character: Profil -> Charakter (for update) -> Update -> Versionsprüfung -> quest_nach_speichern -> return');
+select tap.ok((select position('from public.character_confirmed where character_id = p_id for update' in prosrc) > 0
+                  and position('from public.character_confirmed where character_id = p_id for update' in prosrc) < position('t := clock_timestamp()' in prosrc)
+                  and position('now()' in prosrc) = 0 and position('pg_advisory' in prosrc) = 0
+                  and position('t := clock_timestamp()' in prosrc) < position('update public.quest_rewards' in prosrc)
+                 from pg_proc where oid='public.quest_nach_speichern(uuid,jsonb)'::regprocedure),
+              'quest_nach_speichern: character_confirmed for update vor clock_timestamp(), kein now(), keine Beratungssperre, Gutschriften zuletzt (Sperrfolge)');
+
+-- 21i (QA). Serveruhr springt zurück (Zeitbezüge der Zähler liegen in der Zukunft; Level bleibt 1, sein Bucket ist 30 Tage alt) und schräge Clientdaten: Speichern gelingt, nichts übernommen, nichts sinkt
+select t21.vorspulen('c2100000-0000-0000-0000-0000000000c1', -7200);
+create temp table t21_c1 as select zaehler, zeit, level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000c1';
+select tap.as_user('a2100000-0000-0000-0000-0000000000c3');
+select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000c1','{"lv":1,"stats":{"kills":999999999999,"walk":999999999999.9}}') > 0,'QA: Zeitbezug in der Zukunft (Uhr zurückgestellt) – Speichern gelingt');
+select tap.as_admin();
+select tap.ok((select c.zaehler = v.zaehler and c.zeit = v.zeit and c.level = v.level from public.character_confirmed c, t21_c1 v where c.character_id='c2100000-0000-0000-0000-0000000000c1'),
+              'QA: Zeitbezug in der Zukunft – kein negatives Budget, nichts übernommen, Zeitbezüge sinken nicht');
+select tap.as_user('a2100000-0000-0000-0000-0000000000c3');
+select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000c1','{"lv":"abc","stats":7}') > 0 and t21.sp('c2100000-0000-0000-0000-0000000000c1','{"lv":1e3,"stats":{"kt":[1,2],"col":null,"walk":"x"}}') > 0
+              and t21.sp('c2100000-0000-0000-0000-0000000000c1','{"lv":-5,"stats":{"kills":-1e400,"walk":1e-400}}') > 0,
+              'QA: ungültiges lv/stats (Text, Liste, null, Exponenten) – Speichern gelingt immer');
+select tap.as_admin();
+
+-- 21h. Konto löschen entfernt bestätigte Werte und Protokoll (Kaskade, Datenschutz)
+delete from auth.users where id in ('a2100000-0000-0000-0000-0000000000a1','a2100000-0000-0000-0000-0000000000b2','a2100000-0000-0000-0000-0000000000c3');
+select tap.is((select count(*) from public.character_confirmed where character_id::text like 'c2100000%')+(select count(*) from public.quest_audit where character_id::text like 'c2100000%'),0::bigint,
+              'Konto löschen entfernt bestätigte Werte und Protokolleinträge (Kaskade)');
 
 select tap.finish();

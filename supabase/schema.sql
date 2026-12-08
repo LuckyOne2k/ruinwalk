@@ -277,6 +277,7 @@ end $$;
 -- Sperrreihenfolge (B-4, Pr-Torregel wie docs/B2_PRUEFBERICHT.md Abschnitt 1): save_character und move_character nehmen die eigene Profilzeile (for key share)
 -- als ALLERERSTE Sperre, danach die Charakterzeile (for update). delete_account sperrt das Profil zuerst (for update) und erreicht die Charakterzeile erst in der
 -- Kaskade; beide warten damit am Profil aufeinander statt sich zu verklemmen (vorher: Charakterzeile -> Profil per Fremdschlüssel der Sicherung/des Protokolls).
+-- Quest Paket 3a (Q2): NACH dem erfolgreichen Update (Profil und Charakterzeile gehalten) pflegt quest_nach_speichern die bestätigten Werte und Gutschriftfristen; sonst wie B4.
 create or replace function public.save_character(p_id uuid, p_expected_version int, p_data jsonb)
 returns int language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); v int; d jsonb; sl smallint;
@@ -301,6 +302,7 @@ begin
    where c.character_id = p_id and c.account_id = uid and c.version = p_expected_version
    returning c.version into v;
   if v is null then raise exception 'version_conflict' using errcode = 'PT409'; end if;
+  perform public.quest_nach_speichern(p_id, d);   -- Quest Paket 3a: bestätigte Werte und Gutschriftfristen (nach dem Update, Sperren gehalten)
   return v;
 end $$;
 
@@ -375,8 +377,12 @@ end $$;
 --  * Rotation (K3, abschließend 23.11.2026): je Periode 3 verschiedene Quests, gewichtet und deterministisch aus dem Periodenschlüssel; zuerst aus
 --    Vorlagen, die nicht in der unmittelbar vorherigen Periode vorkamen, reicht das nicht, gewichtet aus deren Quests aufgefüllt; bei weniger als
 --    3 aktiven Vorlagen nur die verfügbaren (ohne Duplikate); einmal gespeichert, danach unveränderlich und für alle gleich.
---  * K1/K2: Tages-/Wochenaktivierung ist GESPERRT bis Paket 3. Die Queststufe kommt ausschließlich aus dem serverseitig bestätigten Level
---    (character_confirmed.level); ohne bestätigtes Level keine Aktivierung. character_confirmed wird NIE aus Client-Daten vorbelegt.
+--  * K1/K2: Tages-/Wochenaktivierung ist GESPERRT bis Paket 3b. Die Queststufe kommt ausschließlich aus dem serverseitig bestätigten Level
+--    (character_confirmed.level); ohne bestätigtes Level keine Aktivierung.
+--  * Paket 3a (Q2, docs/QUEST_PAKET3A_BERICHT.md): character_confirmed ist der anerkannte Stand (F1). save_character pflegt ihn über
+--    quest_nach_speichern: Positivliste mit Ratenbegrenzung je Schlüssel (Token-Bucket, 12-h-Puffer), Level nur mit Ratenbegrenzung ab Level 1 (F2),
+--    unplausible Werte werden gekürzt (= verzögert) und gedrosselt protokolliert, Speichern gelingt immer (F3). Einmaliger Startstand beim Anlegen der
+--    Zeile aus dem gültigen Clientwert (E1), Zeitbezug je Schlüssel in character_confirmed.zeit (E2). Testmodus (test = true): nichts übernommen.
 --  * K4: Mengenfaktor je Questdefinition (ziele[].faktor = genau 5 positive Zahlen für die Gebietsstufen 1–5; ohne faktor keine Skalierung).
 --  * Sperrfolge aller Quest-RPCs: Rotation (eigene Anweisung, vor jeder Charaktersperre) -> Profil (for key share) -> Charakterzeile
 --    -> character_confirmed -> character_quests -> quest_rewards. Die Löschkaskade (Profil -> Charakter -> Questzeilen) folgt derselben Reihenfolge.
@@ -433,6 +439,12 @@ create or replace function public.quest_zaehler_ok(p jsonb) returns boolean lang
   select p is not null and jsonb_typeof(p) = 'object'
      and not exists (select 1 from jsonb_each(p) e where e.key !~ '^[a-z0-9_.]{1,60}$' or jsonb_typeof(e.value) <> 'number'
                        or (e.value::text) !~ '^[0-9]{1,12}$');
+$$;
+-- Paket 3a (E2): Zeitbezug je Schlüssel = Unix-Zeit in Sekunden (höchstens 6 Nachkommastellen), Schlüssel wie im Zählerregister oder 'level'.
+create or replace function public.quest_zeit_ok(p jsonb) returns boolean language sql immutable set search_path = public, pg_temp as $$
+  select p is not null and jsonb_typeof(p) = 'object'
+     and not exists (select 1 from jsonb_each(p) e where e.key !~ '^[a-z0-9_.]{1,60}$' or jsonb_typeof(e.value) <> 'number'
+                       or (e.value::text) !~ '^[0-9]{1,12}(\.[0-9]{1,6})?$');
 $$;
 
 -- Berliner Perioden (Wechsel 09:00 Ortszeit, Woche ab Montag). Rechnung in Ortszeit, daher korrekt bei Sommer-/Winterzeit (Tage mit 23/25 Stunden).
@@ -524,15 +536,18 @@ create table public.npc_seed (
   angelegt_am timestamptz not null default now()
 );
 
--- Serverseitig bestätigte Werte je Charakter (1:1). Schreiben nur in künftigen RPCs (Paket 3); NIE aus Client-Daten vorbelegt (K2).
+-- Serverseitig bestätigte Werte je Charakter (1:1), der anerkannte Stand (F1). Geschrieben nur vom Server: seit Paket 3a über quest_nach_speichern
+-- (aus save_character, Positivliste + Ratenbegrenzung), nie direkt von Clients.
 -- level: bestätigtes Level (K1, Quelle der Queststufe), null = unbestätigt. zaehler: flaches Objekt Zählerschlüssel -> ganze Zahl (komponentenweises
--- Maximum, steigt nur). story_done: bestätigte Story-Abschlüsse (wächst nur).
+-- Maximum, steigt nur). story_done: bestätigte Story-Abschlüsse (wächst nur). zeit (Paket 3a, E2): Zeitbezug t_k des Token-Buckets je Schlüssel
+-- (Unix-Sekunden, steigt nur; 'level' für das Level).
 create table public.character_confirmed (
   character_id    uuid primary key references public.characters(character_id) on delete cascade,
   level           smallint check (level between 1 and 50),
   zaehler         jsonb not null default '{}' check (public.quest_zaehler_ok(zaehler)),
   story_done      text[] not null default '{}',
-  aktualisiert_am timestamptz not null default now()
+  aktualisiert_am timestamptz not null default now(),
+  zeit            jsonb not null default '{}' check (public.quest_zeit_ok(zeit))
 );
 
 -- Questzustand je Charakter und Instanz. stufe, menge_soll, start_stand und version werden beim Aktivieren festgeschrieben (danach unveränderlich).
@@ -583,6 +598,7 @@ create table public.quest_audit (
   at           timestamptz not null default now()
 );
 create index quest_audit_char on public.quest_audit (character_id);   -- Fremdschlüssel-Index
+create index quest_audit_zeit on public.quest_audit (character_id, at);   -- Paket 3a: Drosselung der Rückstandsmeldungen (letzte Stunde je Charakter)
 
 ------------------------------------------------------------------------------------------------
 -- Integritätsregeln (Trigger, gelten für jeden zeilenweisen Schreibweg einschließlich service_role; TRUNCATE ist service_role auf den
@@ -643,7 +659,7 @@ begin
 end $$;
 create trigger npc_defs_guard before insert or update on public.npc_defs for each row execute function public.npc_defs_guard();
 
--- Bestätigte Werte: Level, Zähler (je Schlüssel) und Story-Abschlüsse steigen nur; Löschen nur mit dem Charakter (Kaskade).
+-- Bestätigte Werte: Level, Zähler (je Schlüssel), Zeitbezüge (je Schlüssel, Paket 3a) und Story-Abschlüsse steigen nur; Löschen nur mit dem Charakter (Kaskade).
 create or replace function public.character_confirmed_guard() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -654,6 +670,7 @@ begin
   if new.character_id <> old.character_id
      or (old.level is not null and (new.level is null or new.level < old.level))
      or exists (select 1 from jsonb_each(old.zaehler) o where coalesce((new.zaehler ->> o.key)::bigint, -1) < (o.value::text)::bigint)
+     or exists (select 1 from jsonb_each(old.zeit) o where coalesce((new.zeit ->> o.key)::numeric, -1) < (o.value::text)::numeric)
      or not (new.story_done @> old.story_done) then
     raise exception 'confirmed_only_increases' using errcode = '42501';
   end if;
@@ -838,6 +855,128 @@ begin
 end $$;
 
 ------------------------------------------------------------------------------------------------
+-- Quests – Paket 3a: bestätigte Werte (Q2; Entscheidungen F1–F6, E1–E3, docs/QUEST_PAKET3A_BERICHT.md)
+--  * Positivliste und Raten sind Code (immutable Funktion quest_raten), keine Tabelle: Änderungen nur per Migration mit Prüfung,
+--    kein Betriebsweg (service_role, Dashboard) kann die Grenzen still lockern, keine weiteren Rechte/Policies nötig.
+--  * Token-Bucket (GCRA) je Schlüssel k mit Rate R je Stunde: t_eff = max(t_k, jetzt - 12 h) (Puffer: höchstens R·12 h angespart);
+--    Budget = R·(jetzt - t_eff); Übernahme = min(Client - bestätigt, floor(Budget)); t_k := t_eff + Übernahme/R. Häufiges Speichern bringt
+--    nichts zusätzlich (Budget hängt nur an der Zeit), ehrliches Spiel unterhalb der Rate wird nicht gebremst, nicht Übernommenes bleibt für später.
+--  * Zeit ausschließlich clock_timestamp() NACH der Sperre von character_confirmed (Charakterzeile ist schon gesperrt).
+------------------------------------------------------------------------------------------------
+-- Positivliste mit Rate je Stunde (rw-gamedesign; walk in Metern, E3). Nicht genannte Schlüssel (z. B. Ausrüstungs-IDs mit '|') werden nie übernommen.
+create or replace function public.quest_raten() returns jsonb language sql immutable set search_path = public, pg_temp as $$
+  select '{"kills":150,"kt.normal":150,"kt.rare":40,"kt.elite":15,"kt.boss":6,"kt.area":4,
+           "nodes.stock":300,"nodes.stein":300,"nodes.ranke":300,"nodes.kraut":300,"nodes.baum":300,"nodes.erz":300,
+           "col.stock":1500,"col.stein":1500,"col.ranke":1500,"col.holz":1500,"col.kraut":1500,"col.eisenerz":1500,"col.fell":1500,"col.kaefer":1500,
+           "col.hauer":1500,"col.gift":1500,"col.knochen":1500,"col.haut":1500,"col.geist":1500,"col.horn":1500,"col.feder":1500,
+           "col.silberfell":200,"col.kristall":200,"col.nachtfeder":200,"col.alphafell":200,"col.steinherz":200,"col.tyrannenzahn":200,
+           "col.moorperle":200,"col.drachenschuppe":200,"col.gebietsherz":200,"col.trank":200,
+           "crafted.axt":300,"crafted.spitzhacke":300,"crafted.trank":300,"crafted.rune0":300,"crafted.rune1":300,
+           "walk":25000}'::jsonb;
+$$;
+-- Level-Bucket (F2): Sekunden für den Schritt L -> L+1 = L·40 XP / XPH(Gebietsstufe von L) Stunden; XPH 9000/16000/25000/37000/40000 je Stufe 1–5
+-- (Stufengrenzen BAND_LO wie quest_stufe, XP je Level wie index.html: S.lv*40). Ab Level 50 (LV_CAP) kein weiterer Schritt (null).
+create or replace function public.quest_level_sekunden(p_level int) returns numeric language sql immutable set search_path = public, pg_temp as $$
+  select case when p_level between 1 and 49 then
+    p_level * 40 * 3600.0 / case public.quest_stufe(p_level) when 1 then 9000 when 2 then 16000 when 3 then 25000 when 4 then 37000 else 40000 end end;
+$$;
+-- Gültiger Clientwert eines Positivlisten-Schlüssels aus p_data.stats (Pfad = Schlüssel an '.' getrennt, z. B. col.stock -> stats.col.stock):
+-- nur JSON-Zahlen >= 0, ganzzahlig (walk: abgerundet, Meter als Kommazahl im Client), höchstens 12 Stellen. Sonst null (= verworfen). Wirft nie.
+create or replace function public.quest_clientwert(p_data jsonb, p_key text) returns numeric language plpgsql immutable set search_path = public, pg_temp as $$
+declare v jsonb; n numeric;
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data->'stats') is distinct from 'object' then return null; end if;
+  v := (p_data->'stats') #> string_to_array(p_key, '.');
+  if v is null or jsonb_typeof(v) <> 'number' then return null; end if;
+  n := (v #>> '{}')::numeric;
+  if n < 0 or (p_key <> 'walk' and n <> floor(n)) or n >= 1000000000000 then return null; end if;
+  return floor(n);
+end $$;
+
+-- Pflege nach dem Speichern (nur intern, für keine Rolle ausführbar). Aufruf ausschließlich aus save_character NACH dem erfolgreichen Update:
+-- Profil (key share) und Charakterzeile (for update) sind gehalten; hier folgen character_confirmed (for update) -> quest_audit (nur einfügen)
+-- -> quest_rewards (Quest-Sperrfolge, keine Beratungssperre). Identität nur aus auth.uid() (eigener Charakter), nie aus Parametern.
+-- Testmodus (p_data.test = true): keine Übernahme, Zeitbezüge bleiben stehen. Unplausible Werte werden gekürzt (verzögert), nie abgelehnt (F3).
+create or replace function public.quest_nach_speichern(p_id uuid, p_data jsonb) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); erstellt timestamptz; cf record; neu boolean; t timestamptz; te numeric;
+        z jsonb; zt jsonb; lvl int; lc int; geaendert boolean := false; faellig jsonb[] := '{}';
+        k text; r numeric; cv numeric; cw numeric; tk numeric; ue numeric; l0 int; rest numeric;
+begin
+  if uid is null then raise exception 'not_authenticated' using errcode = 'PT401'; end if;
+  select c.created_at into erstellt from public.characters c where c.character_id = p_id and c.account_id = uid;
+  if erstellt is null then raise exception 'not_found' using errcode = 'PT404'; end if;
+  if coalesce(p_data->>'test', '') <> 'true' then
+    select * into cf from public.character_confirmed where character_id = p_id for update;
+    neu := not found;
+    t := clock_timestamp();   -- erst NACH der Sperre (Fristen/Budget nie aus dem Transaktionsbeginn)
+    te := round(extract(epoch from t), 6);
+    z := coalesce(cf.zaehler, '{}'); zt := coalesce(cf.zeit, '{}'); lvl := cf.level;
+    for k, r in select e.key, (e.value #>> '{}')::numeric from jsonb_each(public.quest_raten()) e order by e.key loop
+      cv := public.quest_clientwert(p_data, k);
+      if not (z ? k) then
+        -- Erste Bestätigung (E1): beim Anlegen der Zeile gilt der gültige Clientwert einmalig als Startstand; ein Schlüssel, der erst später
+        -- auftaucht, beginnt bei 0 (sonst ließe sich ein Schlüssel zurückhalten und später ungebremst nachreichen).
+        z := z || jsonb_build_object(k, case when neu then coalesce(cv, 0) else 0 end);
+        zt := zt || jsonb_build_object(k, te);
+        geaendert := true;
+      elsif not (zt ? k) then
+        zt := zt || jsonb_build_object(k, te);   -- Zeile ohne Zeitbezug (vor Paket 3a angelegt): Bucket beginnt jetzt
+        geaendert := true;
+      elsif cv is not null and cv > (z->>k)::numeric then
+        cw := (z->>k)::numeric;
+        tk := greatest((zt->>k)::numeric, te - 43200);                       -- 12-h-Puffer
+        ue := greatest(least(cv - cw, floor(r * (te - tk) / 3600)), 0);
+        if ue > 0 then
+          z := jsonb_set(z, array[k], to_jsonb(cw + ue));
+          zt := jsonb_set(zt, array[k], to_jsonb(round(tk + ue * 3600 / r, 6)));
+          geaendert := true;
+        end if;
+      end if;
+      cw := (z->>k)::numeric;
+      if cv is not null and cv - cw > r then   -- Rückstand größer als eine Stunde Rate: Kandidat für das Protokoll
+        faellig := faellig || jsonb_build_object('schluessel', k, 'client', cv, 'bestaetigt', cw, 'rate_h', r);
+      end if;
+    end loop;
+    -- Level (F2): erste Bestätigung = Level 1, Bucket ab Erstellung des Charakters; danach nur über quest_level_sekunden.
+    lc := case when p_data->>'lv' ~ '^[0-9]{1,9}$' then least(greatest((p_data->>'lv')::int, 1), 50) end;
+    if lvl is null then
+      lvl := 1; zt := zt || jsonb_build_object('level', round(extract(epoch from erstellt), 6)); geaendert := true;
+    elsif not (zt ? 'level') then
+      zt := zt || jsonb_build_object('level', te); geaendert := true;
+    end if;
+    if lc is not null and lc > lvl then
+      l0 := lvl;
+      tk := greatest((zt->>'level')::numeric, te - 43200);
+      while lvl < lc and tk + public.quest_level_sekunden(lvl) <= te loop
+        tk := tk + public.quest_level_sekunden(lvl); lvl := lvl + 1;
+      end loop;
+      if lvl > l0 then zt := jsonb_set(zt, '{level}', to_jsonb(round(tk, 6))); geaendert := true; end if;
+      select coalesce(sum(public.quest_level_sekunden(g)), 0) into rest from generate_series(lvl, lc - 1) g;
+      if rest > 3600 then
+        faellig := faellig || jsonb_build_object('schluessel', 'level', 'client', lc, 'bestaetigt', lvl, 'rest_s', round(rest));
+      end if;
+    end if;
+    if neu then
+      insert into public.character_confirmed(character_id, level, zaehler, zeit, aktualisiert_am) values (p_id, lvl, z, zt, t);
+    elsif geaendert then
+      update public.character_confirmed set level = lvl, zaehler = z, zeit = zt, aktualisiert_am = t where character_id = p_id;
+    end if;
+    -- Protokoll (F3): höchstens 1 Eintrag je Charakter, Schlüssel und Stunde (die Charakterzeile ist gesperrt, also kein Wettlauf).
+    if cardinality(faellig) > 0 then
+      insert into public.quest_audit(character_id, grund, detail, at)
+      select p_id, 'bestaetigung_rueckstand', f.d, t from unnest(faellig) f(d)
+       where not exists (select 1 from public.quest_audit a where a.character_id = p_id and a.at > t - interval '1 hour'
+                           and a.grund = 'bestaetigung_rueckstand' and a.detail->>'schluessel' = f.d->>'schluessel');
+    end if;
+  end if;
+  -- Gutschriften nach Fristende verzögert festschreiben (nur aus gespeichertem Status + Serverzeit, ohne Clientliste):
+  -- im_spielstand -> endgueltig, offen -> verfallen. Der Abgleich offen <-> im_spielstand (rid-Liste) folgt mit Paket 3b/3c.
+  update public.quest_rewards g set status = case g.status when 'im_spielstand' then 'endgueltig' else 'verfallen' end
+   where g.character_id = p_id and g.status in ('offen', 'im_spielstand') and g.gueltig_bis < clock_timestamp();
+end $$;
+
+------------------------------------------------------------------------------------------------
 -- Rechte: erst alles entziehen, dann gezielt vergeben
 ------------------------------------------------------------------------------------------------
 alter table public.profiles             enable row level security;
@@ -909,6 +1048,7 @@ grant execute on function public.quest_state(uuid)                 to authentica
 -- purge_expired_backups() ist nur für service_role (grant all on all tables/sequences gilt nicht für Funktionen -> ausdrücklich):
 grant execute on function public.purge_expired_backups()           to service_role;
 revoke all on function public.purge_account_backups(uuid) from service_role;   -- nur intern (von den Funktionen oben), auch in Projekten mit Standardrechten
+revoke all on function public.quest_nach_speichern(uuid,jsonb) from service_role;   -- Quest Paket 3a: nur intern (aus save_character), auch nicht für service_role
 -- Alle übrigen Funktionen (has_entitlement, Trigger, safe_*) sind nur intern und für Clients nicht aufrufbar.
 -- Hinweis: Die SECURITY-DEFINER-Funktionen laufen als Tabellenbesitzer (in Supabase `postgres` mit BYPASSRLS)
 -- und umgehen RLS deshalb. Sie prüfen auth.uid() ausdrücklich in jeder Anweisung (account_id = uid).
