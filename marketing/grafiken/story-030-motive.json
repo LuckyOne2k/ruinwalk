@@ -1,0 +1,6 @@
+[
+  { "datei": "030_story_frage_kristallhirsch.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_create.jpg", "logo": true,
+    "kicker": "Kreaturen · Deine Meinung", "titel": "Jagen oder ziehen lassen?",
+    "text": "Der Kristallhirsch rennt davon. Antworte mit A oder B unter dem neuen Beitrag.",
+    "optionen": ["Ich jage ihm hinterher", "Ich lasse ihn ziehen"] }
+]
