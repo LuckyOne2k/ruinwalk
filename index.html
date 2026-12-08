@@ -90,6 +90,7 @@ h3{margin:16px 0 6px;font-size:15px;border-bottom:1px dashed var(--line);padding
 .tab.on{background:var(--acc);color:#1a0f08;border-color:var(--acc);font-weight:bold}
 .badge{position:absolute;top:-2px;right:18%;min-width:18px;height:18px;padding:0 4px;background:#e5534b;color:#fff;border-radius:9px;font-size:11px;font-style:normal;font-weight:bold;display:none;align-items:center;justify-content:center}
 .q .btn{width:100%;margin-top:8px;padding:11px;font-size:15px}
+.qsn{font-size:13px;opacity:.8;margin:4px 0 8px}
 #tele{position:absolute;left:50%;top:calc(128px + var(--st));transform:translateX(-50%);z-index:600;background:rgba(60,28,28,.94);color:#fff;padding:8px 14px;border-radius:14px;font-size:14px;text-align:center;min-width:220px;max-width:90%;display:none;pointer-events:none}
 #tele .tb{height:6px;background:rgba(255,255,255,.25);border-radius:3px;margin-top:5px;overflow:hidden}#tele .tb i{display:block;height:100%;background:#ff6a4a}
 #tele small{display:block;font-size:12px;opacity:.85;margin-top:3px}
@@ -841,6 +842,9 @@ const LV_CAP=50;
 function newCid(){try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){}return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);}
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const QID_RE=/^[a-z0-9_:.|-]{1,80}$/,QID_MAX=1000;   // Quest-Kennungen in qdone/qready
+const QR_RE=/^[a-z0-9_:.|-]{1,160}$/,QR_MAX=1000;   // angewandte Quest-Gutschriften (rid = quest_key|inst_key, Paket 3c)
+const QS={st:'aus',d:null,at:0,defs:{},dt:0,busy:false,t:0,akt:'',stop:0,wait:false,html:''};   // Tages-/Wochenquests vom Server (nur Laufzeit, nie gespeichert)
+const QS_T=Object.assign({BOOT:1500,AFTER:20000,IVL:300000,OFF:60000,MIN:10000,STOP:1800000},window.__RW_TEST&&window.__RW_QST||{});   // Tests: kurze Zeiten
 const numIn=(v,d,lo,hi)=>{v=+v;return isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 /* Macht aus beliebigem (auch beschädigtem oder altem) JSON einen gültigen Spielstand. Unbrauchbare Einträge fallen weg, der Rest bleibt erhalten. */
 function sanitize(o){
@@ -878,6 +882,8 @@ function sanitize(o){
   /* Quest-IDs: nur gültige Kennungen, entdoppelt, begrenzt. Unbekannte (z. B. aus einer neueren Spielversion) bleiben erhalten. */
   const qIds=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&QID_RE.test(x)))].slice(0,QID_MAX):[];
   s.qdone=qIds(s.qdone);s.qready=qIds(s.qready).filter(x=>!s.qdone.includes(x));
+  /* Angewandte Quest-Gutschriften (rid, Paket 3c): nur vorhanden, wenn schon angelegt; entdoppelt, die neuesten 1000 */
+  if(Array.isArray(s.qrid))s.qrid=[...new Set(s.qrid.filter(x=>typeof x==='string'&&QR_RE.test(x)))].slice(-QR_MAX);else delete s.qrid;
   s.qb=isObj(s.qb)?s.qb:null;
   if(!CLASSES[s.cls])s.cls='wanderer';
   s.path=typeof s.path==='string'&&PATHS[s.path]?s.path:'';s.tier=s.path?Math.floor(numIn(s.tier,0,0,3)):0;
@@ -1771,6 +1777,155 @@ function claimQuest(id){
   toast('🎁 Belohnung erhalten: '+q.rt);
   checkQuests();save();hud();openSheet('quests');
 }
+/* ---------- Tages- und Wochenquests vom Server (Quest-Paket 3c) ----------
+   Nur Cloud-Charaktere ohne Testmodus; lokale Charaktere und der Testmodus bleiben unberührt. Stufe, Ziel, Startstand, Fortschritt, Frist und
+   Belohnung kommen ausschließlich vom Server (quest_state, quest_aktivieren, quest_complete). Fortschritt = bestätigte Zähler − festgeschriebener Startstand.
+   Gutschriften: übernommen wird nur Status „offen“ und nur eine rid, die noch nicht in S.qrid steht. S.qrid liegt im selben Spielstand wie die Belohnung,
+   beides wird also immer gemeinsam gespeichert, geladen oder ersetzt (keine doppelte Anwendung). Endgültige und verfallene rids fallen aus der Liste.
+   Fehler und offline: still (kein Toast), das Spiel läuft normal weiter. */
+function qsMeta(){try{return ACTIVE.type==='cloud'&&AUTH.s?readMeta(ACTIVE.id):null;}catch(e){return null;}}
+function qsOn(){const m=qsMeta();return !!m&&!S.test&&m.uid===AUTH.s.user.id&&syOn()&&!LK.tab;}
+const qsApplyOk=()=>qsOn()&&!SY_STOP.includes(SY.st);   // bei Konflikt, Sperre, Ablehnung oder fehlender Anmeldung nichts in den Spielstand schreiben
+function qsRpc(fn,body){return sbAuthed('/rest/v1/rpc/'+fn,{method:'POST',body,timeout:15000});}
+function qsKind(r){
+  if(!r||r.noauth)return 'auth';
+  if(r.net||r.status===0||r.status===408||r.status===429||r.status>=500)return 'net';
+  const j=r.j||{},c=String(j.code||''),m=String(j.message||'');
+  if(c==='PGRST202'||(r.status===404&&c!=='PT404'))return 'fehlt';   // Server ohne Quest-Funktionen (noch nicht eingespielt)
+  for(const k of ['level_unconfirmed','quest_not_ready','character_locked','not_found'])if(m===k)return k;
+  return 'fehler';}
+/* Belohnung exakt wie gutgeschrieben, aber nur in der bekannten Form {xp, kupfer, items} mit eigenen ITEMS-Schlüsseln und innerhalb der Obergrenzen;
+   sonst gar nicht (die Gutschrift bleibt dann offen). Grenzen = Serverregel quest_belohnung_grenzen (höchstens 3.920 xp, 8.000 kupfer, 10 je Gegenstand) mit Abstand. */
+const QR_LIM={xp:5000,kupfer:10000,item:20};
+function qsReward(b){
+  if(!isObj(b))return null;const o={},int=(v,mx)=>Number.isInteger(v)&&v>=0&&v<=mx;
+  for(const k in b){
+    if(k==='xp'||k==='kupfer'){if(!int(b[k],QR_LIM[k]))return null;if(b[k])o[k]=b[k];}
+    else if(k==='items'){if(!isObj(b.items))return null;o.items={};
+      for(const i in b.items){if(!Object.prototype.hasOwnProperty.call(ITEMS,i)||!int(b.items[i],QR_LIM.item)||b.items[i]<1)return null;o.items[i]=b.items[i];}}
+    else return null;}
+  return o;}
+/* Gutschriften verbuchen – der einzige Weg in den Spielstand. Liefert die angewandten Belohnungen. */
+function qsBook(list,id){
+  if(!Array.isArray(list)||!qsApplyOk()||ACTIVE.id!==id)return [];
+  const got=[];let ch=false;
+  // erst endgültige/verfallene rids entfernen, dann neue anhängen und auf die neuesten QR_MAX kürzen
+  const fin=new Set(list.filter(g=>isObj(g)&&(g.status==='endgueltig'||g.status==='verfallen')).map(g=>g.rid));
+  if(S.qrid&&S.qrid.some(r=>fin.has(r))){S.qrid=S.qrid.filter(r=>!fin.has(r));ch=true;}
+  for(const g of list){
+    if(!isObj(g)||typeof g.rid!=='string'||!QR_RE.test(g.rid)||g.status!=='offen')continue;
+    if((S.qrid||[]).includes(g.rid))continue;
+    const b=qsReward(g.belohnung);if(!b)continue;
+    S.qrid=(S.qrid||[]).concat(g.rid).slice(-QR_MAX);giveReward(b);got.push(b);ch=true;}
+  if(ch){save();SY.chk=true;hud();}
+  if(got.length)toast('🎁 Questbelohnung erhalten: '+got.map(rewardText).filter(Boolean).join(' · '));
+  return got;}
+function qsPer(d){return isObj(d)&&isObj(d.perioden)&&isObj(d.perioden.tag)&&isObj(d.perioden.woche)?{tg:'d:'+d.perioden.tag.datum,wo:'w:'+d.perioden.woche.datum}:null;}
+/* Questzeilen der laufenden Tages- und Wochenperiode */
+function qsCur(d){const p=qsPer(d);if(!p||!Array.isArray(d.quests))return [];
+  return d.quests.filter(q=>isObj(q)&&typeof q.quest_key==='string'&&p[q.quest_key.slice(0,2)]===q.inst_key&&isObj(q.menge_soll));}
+/* Fortschritt nur aus Serverwerten: bestätigte Zähler − festgeschriebener Startstand, je Zähler [Schlüssel, Stand, Menge] */
+function qsProg(d,q){const z=(isObj(d.bestaetigt)&&isObj(d.bestaetigt.zaehler))?d.bestaetigt.zaehler:{},s0=isObj(q.start_stand)?q.start_stand:{};
+  return Object.keys(q.menge_soll).map(k=>{const soll=+q.menge_soll[k]||0;return [k,Math.max(0,Math.min(soll,(+z[k]||0)-(+s0[k]||0))),soll];});}
+const qsReady=(d,q)=>(q.status==='aktiv'||q.status==='abschlussbereit')&&qsProg(d,q).every(g=>g[1]>=g[2]);
+function qsNeedAkt(d){const p=qsPer(d);if(!p||!isObj(d.rotation)||!isObj(d.bestaetigt)||d.bestaetigt.level==null)return false;
+  const have=new Set((d.quests||[]).filter(isObj).map(q=>q.quest_key+'|'+q.inst_key));
+  return ['tag','woche'].some(t=>(Array.isArray(d.rotation[t])?d.rotation[t]:[]).some(r=>isObj(r)&&!have.has(r.quest_key+'|'+p[t==='tag'?'tg':'wo'])));}
+async function qsDefs(d){   // Texte und Belohnungsanzeige aus dem Katalog (nur Anzeige)
+  if(!qsCur(d).some(q=>!QS.defs[q.quest_key+'|'+q.version])||Date.now()-QS.dt<QS_T.MIN)return;QS.dt=Date.now();
+  const r=await sbAuthed('/rest/v1/quest_defs?select=quest_key,version,ziele,belohnung,texte&bereich=in.(tag,woche)',{timeout:15000});
+  if(r.ok&&Array.isArray(r.j))for(const x of r.j)if(isObj(x)&&typeof x.quest_key==='string')QS.defs[x.quest_key+'|'+x.version]=x;}
+function qsFail(r){const k=qsKind(r);
+  if(k==='fehlt'){QS.st='fehlt';QS.stop=Date.now()+QS_T.STOP;QS.d=null;}
+  else if(k==='net')QS.st='off';
+  else if(k==='auth'||k==='character_locked'||k==='not_found'){QS.st='aus';QS.d=null;}
+  else QS.st='fehler';}
+async function qsSync(force){
+  if(!qsOn()){QS.st='aus';QS.d=null;return;}
+  const now=Date.now();if(QS.busy||(!force&&(now-QS.t<QS_T.MIN||now<QS.stop)))return;
+  const id=ACTIVE.id;QS.busy=true;QS.t=now;if(!QS.d)QS.st='laedt';
+  try{
+    let r=await qsRpc('quest_state',{p_character:id});
+    if(!r.ok||!isObj(r.j))return qsFail(r);
+    let d=r.j;QS.wait=!isObj(d.bestaetigt)||d.bestaetigt.level==null;
+    const pk=JSON.stringify(qsPer(d));
+    if(qsNeedAkt(d)&&QS.akt!==pk){   // je Periode höchstens ein Versuch (am Periodenwechsel legt der Server evtl. noch nichts an)
+      QS.akt=pk;const a=await qsRpc('quest_aktivieren',{p_character:id});
+      if(a.ok){if(isObj(a.j)&&a.j.neu>0){const r2=await qsRpc('quest_state',{p_character:id});if(r2.ok&&isObj(r2.j))d=r2.j;}}
+      else{QS.akt='';const k=qsKind(a);if(k==='level_unconfirmed')QS.wait=true;else if(k!=='fehler')return qsFail(a);}}
+    await qsDefs(d);
+    if(ACTIVE.id!==id)return;   // Charakter gewechselt (sonst nur per Neuladen): Antwort verwerfen
+    QS.d=d;QS.at=Date.now();QS.st='ok';
+    qsBook(d.gutschriften,id);
+  }finally{QS.busy=false;qsShow();}}
+async function qsComplete(k,inst){
+  if(QS.busy||!qsApplyOk()||typeof k!=='string'||typeof inst!=='string')return;
+  const id=ACTIVE.id;QS.busy=true;qsShow();let again=true;
+  try{
+    const r=await qsRpc('quest_complete',{p_character:id,p_quest_key:k,p_inst_key:inst});
+    if(r.ok&&isObj(r.j)){
+      if(r.j.quest_status==='verfallen')toast('⌛ Diese Quest ist abgelaufen.');
+      else if(r.j.quest_status==='abgeschlossen'&&!qsBook([{rid:r.j.rid,belohnung:r.j.belohnung,status:r.j.status}],id).length&&r.j.status==='offen'&&!(S.qrid||[]).includes(r.j.rid))
+        toast('Belohnung wird übernommen, sobald die Cloud wieder synchron ist.');
+    }else{const q=qsKind(r);
+      if(q==='quest_not_ready')toast('Noch nicht bestätigt – dein Fortschritt zählt, sobald er gespeichert ist.');
+      else if(q==='net'){toast('Keine Verbindung – versuch es gleich noch einmal.');again=false;}
+      else if(q==='fehlt'||q==='auth'){qsFail(r);again=false;}}
+  }finally{QS.busy=false;}
+  if(again)await qsSync(true);else qsShow();}
+/* Sekundentakt: beim Start, nach erfolgreichem Speichern (solange Quests offen sind oder auf das bestätigte Level gewartet wird), nach Fehlern nach 1 min, sonst alle 5 min */
+function qsTick(){
+  if(!qsOn()){if(QS.st!=='aus'){QS.st='aus';QS.d=null;qsShow();}return;}
+  if(QS.busy||!SY.init)return;const now=Date.now();if(now<QS.stop)return;
+  const open=QS.d&&qsCur(QS.d).some(q=>q.status==='aktiv'||q.status==='abschlussbereit');
+  const due=!QS.t?SY.boot+QS_T.BOOT:QS.t+(QS.st==='off'||QS.st==='fehler'?QS_T.OFF:(open||QS.wait)&&SY.okAt>QS.t?QS_T.AFTER:QS_T.IVL);
+  if(now>=due)qsSync(true);}
+const QS_LAB={kills:'Monster besiegen','kt.normal':'Monster besiegen','kt.rare':'Seltene Monster besiegen','kt.elite':'Elite-Monster besiegen','kt.boss':'Bosse besiegen','kt.area':'Gebietsbosse besiegen',
+  'nodes.baum':'Bäume fällen','nodes.erz':'Eisenerz abbauen',walk:'Meter laufen'};
+function qsLabel(def,k){   // Zieltext aus dem Katalog (ziele[].text), sonst aus dem Zählerschlüssel
+  const z=def&&Array.isArray(def.ziele)?def.ziele.find(x=>isObj(x)&&x.typ===k):null,t=z&&typeof z.text==='string'?z.text:'';
+  if(t)return t;if(QS_LAB[k])return QS_LAB[k];
+  const [a,b]=k.split('.');
+  if(a==='col'&&ITEMS[b])return ITEMS[b].n+' sammeln';
+  if(a==='crafted'&&ITEMS[b])return ITEMS[b].n+' herstellen';
+  if(a==='nodes'&&NODES[b])return NODES[b].n+' abbauen';
+  return k;}
+/* Belohnung zur Anzeige für die festgeschriebene Stufe (gutgeschrieben wird nur, was quest_complete liefert) */
+function qsShowReward(def,st){const b=def&&isObj(def.belohnung)?def.belohnung:null;if(!b)return '';
+  const pick=v=>Array.isArray(v)?v[(st||1)-1]:v,o={};if(b.xp!==undefined)o.xp=pick(b.xp);if(b.kupfer!==undefined)o.kupfer=pick(b.kupfer);if(b.items!==undefined)o.items=b.items;
+  const r=qsReward(o);return r?rewardText(r):'';}
+function qsLeft(d,t){const e=Date.parse(((d.perioden||{})[t]||{}).ende),s=Date.parse(d.server_zeit);if(!isFinite(e)||!isFinite(s))return '';
+  const m=Math.max(0,Math.round((e-s-(Date.now()-QS.at))/60000));
+  if(m>=2880)return 'noch '+Math.floor(m/1440)+' Tg.'+(Math.floor(m%1440/60)?' '+Math.floor(m%1440/60)+' Std.':'');
+  return m>=120?'noch '+Math.floor(m/60)+' Std.':m>=60?'noch 1 Std.':'noch '+m+' Min.';}
+function qsOpenN(){return QS.st!=='aus'&&QS.d?qsCur(QS.d).filter(q=>q.status==='aktiv'||q.status==='abschlussbereit').length:0;}
+function qsReadyN(){return QS.st!=='aus'&&QS.d&&qsApplyOk()?qsCur(QS.d).filter(q=>qsReady(QS.d,q)).length:0;}
+function qsHTML(){
+  if(QS.st==='aus'||QS.st==='fehlt')return '';
+  const d=QS.d,note=t=>'<p class="qsn">'+t+'</p>';
+  if(!d)return '<h3>Tages- und Wochenquests</h3>'+note(QS.st==='laedt'?'Wird geladen …':'Gerade nicht erreichbar. Dein Spiel läuft normal weiter.');
+  let h='';const cur=qsCur(d),rew=new Map((Array.isArray(d.gutschriften)?d.gutschriften:[]).filter(isObj).map(g=>[g.rid,g]));
+  for(const [t,pre,ic,name,one] of [['tag','tg','☀️','Tagesquests','Tagesquest'],['woche','wo','🌙','Wochenquests','Wochenquest']]){
+    const L=cur.filter(q=>q.quest_key.slice(0,2)===pre&&q.status!=='verfallen').sort((a,b)=>(a.status==='abgeschlossen')-(b.status==='abgeschlossen'));if(!L.length)continue;   // erledigte nach hinten
+    h+='<h3>'+ic+' '+name+' <small>'+qsLeft(d,t)+'</small></h3>';
+    for(const q of L){
+      const def=QS.defs[q.quest_key+'|'+q.version],tx=def&&isObj(def.texte)?def.texte:{};
+      const title=escH(typeof tx.titel==='string'?tx.titel:one),desc=typeof tx.text==='string'?tx.text:'';
+      const rt=qsShowReward(def,q.stufe);
+      if(q.status==='abgeschlossen'){const g=rew.get(q.quest_key+'|'+q.inst_key),wait=g&&g.status==='offen'&&!(S.qrid||[]).includes(g.rid),gb=g&&qsReward(g.belohnung),grt=gb?rewardText(gb):rt;
+        h+='<div class="q done"><b>✓ '+title+'</b>'+(desc?'<div style="font-size:13px;margin:3px 0">'+escH(desc)+'</div>':'')
+          +'<small>'+(wait?'Belohnung wird übernommen, sobald die Cloud synchron ist.':grt?'Belohnung erhalten: '+escH(grt):'Erledigt')+'</small></div>';continue;}
+      const ok=qsReady(d,q),can=!QS.busy&&qsApplyOk();
+      h+='<div class="q'+(ok?' act2':'')+'"><b>'+(ok?'🎉 ':'')+title+'</b>'+(desc?'<div style="font-size:13px;margin:3px 0">'+escH(desc)+'</div>':'')
+        +qsProg(d,q).map(([k,v,n])=>'<div>'+(v>=n?'✅':'⬜')+' '+escH(qsLabel(def,k))+' '+v+'/'+n+'</div>').join('')
+        +(ok?'<button class="btn" style="min-height:44px" data-a="qsdone" data-k="'+escH(q.quest_key)+'" data-i="'+escH(q.inst_key)+'"'+(can?'':' disabled')+'>'
+              +(QS.busy?'⏳ Wird abgeschlossen …':'🎁 Abschließen'+(rt?': '+escH(rt):''))+'</button>'+(qsApplyOk()?'':note('Erst möglich, wenn dein Spielstand gespeichert ist.'))
+             :(rt?'<small>Belohnung: '+escH(rt)+'</small>':''))+'</div>';}}
+  if(!h)h=QS.wait?note('Tages- und Wochenquests starten, sobald dein Fortschritt in der Cloud gespeichert ist.'):'';
+  else h+=note('Fortschritt zählt, sobald er in der Cloud gespeichert ist.');
+  if(h&&(QS.st==='off'||QS.st==='fehler'))h+=note('Gerade keine Verbindung – Stand von vorhin.');
+  return h;}
+function qsShow(){try{hud();}catch(e){}if(curSheet!=='quests'||qtab!=='cur'||qsHTML()===QS.html)return;const b=$('#shB'),y=b?b.scrollTop:0;openSheet('quests');if(b)b.scrollTop=y;}
 
 /* ---------- Menüs ---------- */
 let curSheet=null,confirmReset=false,qtab='cur',pickCls=null,pickPath=null,gSlot='waffe',ctab='tool',shopE=null,stab='buy',sellOk=0,skipArmed=0,resetT=0,sellT=0,skipT=0,upT=0;
@@ -1812,9 +1967,11 @@ function openSheet(s){
     const doneL=QUESTS.filter(q=>S.qdone.includes(q.id));
     const curL=QUESTS.filter(q=>!S.qdone.includes(q.id)&&!S.qready.includes(q.id));
     const goalLines=q=>qGoals(q).map(g=>'<div>'+(g[1]>=g[2]?'✅':'⬜')+' '+g[0]+' '+Math.min(g[1],g[2])+'/'+g[2]+'</div>').join('');
-    h+='<div class="tabs"><button class="tab'+(qtab==='cur'?' on':'')+'" data-a="qtab" data-t="cur">Aktuelle ('+(readyL.length+curL.length)+')</button>'
+    if(qsOn())qsSync(false);   // Tages-/Wochenquests (Server) beim Öffnen auffrischen, gedrosselt
+    h+='<div class="tabs"><button class="tab'+(qtab==='cur'?' on':'')+'" data-a="qtab" data-t="cur">Aktuelle ('+(readyL.length+curL.length+qsOpenN())+')</button>'
       +'<button class="tab'+(qtab==='done'?' on':'')+'" data-a="qtab" data-t="done">Erledigte ('+doneL.length+')</button></div>';
     if(qtab==='cur'){
+      const qsh=qsHTML();QS.html=qsh;h+=qsh;if(qsh)h+='<h3>Geschichte</h3>';
       h+=readyL.map(q=>'<div class="q act2"><b>🎉 '+q.t+'</b><div style="font-size:13px;margin:3px 0">'+q.d+'</div>'+goalLines(q)
         +'<button class="btn" data-a="qclaim" data-id="'+q.id+'">🎁 Belohnung abholen: '+q.rt+'</button></div>').join('');
       const firstK=new Set();   // je Kette ist nur die erste offene Quest aktiv
@@ -2408,6 +2565,7 @@ async function acUpload(cslot,lslot){
   const si=slotInfo(lslot);
   if(si.state!=='ok'){acM('bad','Dieser lokale Charakter ist nicht verfügbar.');return acctUI();}
   const c=lslot===SLOT?S:si.c,data=JSON.parse(JSON.stringify(c)),uid=AUTH.s.user.id;
+  delete data.qrid;   // Quest-Gutschriften (rid ohne Charakter) gehören zum bisherigen Charakter; der neue Cloud-Charakter beginnt ohne Liste
   if(JSON.stringify(data).length>900000){acM('bad','Der Spielstand ist zu groß für die Cloud.');return acctUI();}
   acBusy=true;acMsg=null;acctUI();
   const r=await sbAuthed('/rest/v1/rpc/create_character',{method:'POST',body:{p_slot:cslot,p_name:cloudName(c),p_data:data},timeout:30000});
@@ -2496,7 +2654,7 @@ const SY_HELP={ok:'Alles ist in der Cloud gespeichert.',dirty:'Es gibt Änderung
   locked:'Dieser Platz ist gesperrt. Es wird nichts hochgeladen; dein Fortschritt bleibt auf diesem Gerät gesichert.',rej:'Der Server hat das Speichern abgelehnt. Dein Fortschritt bleibt auf diesem Gerät gesichert.'};
 const syOn=()=>ACTIVE.type==='cloud'&&!noSave&&!cloudBroken&&!acDelRun;   // während der Kontolöschung wird nichts mehr in die Cloud geschrieben
 /* Schlüsselereignisse (Level, Ausrüstung, Quests, Herstellen, Boss, Klasse) → zügig (3 s) statt erst nach 60 s */
-function syKey(){try{const st=S.stats||{};return [S.lv,(S.gear||[]).length,JSON.stringify(S.eq||{}),(S.qdone||[]).length,S.cls,S.tier,(st.kt||{}).boss,(st.kt||{}).area,Object.values(st.crafted||{}).reduce((a,b)=>a+(+b||0),0)].join('|');}catch(e){return '';}}
+function syKey(){try{const st=S.stats||{};return [S.lv,(S.gear||[]).length,JSON.stringify(S.eq||{}),(S.qdone||[]).length,(S.qrid||[]).join(','),S.cls,S.tier,(st.kt||{}).boss,(st.kt||{}).area,Object.values(st.crafted||{}).reduce((a,b)=>a+(+b||0),0)].join('|');}catch(e){return '';}}
 function syUI(){
   const el=$('#syncst');if(!el)return;
   if(!syOn()){if(SY.shown!==''){SY.shown='';el.style.display='none';}return;}
@@ -2924,7 +3082,7 @@ function hud(){
   $('#hpb').style.width=(100*S.hp/mx)+'%';$('#hpt').textContent=Math.floor(S.hp)+'/'+mx;
   $('#enb').style.width=S.en+'%';$('#en2').textContent=Math.floor(S.en)+'/100';
   $('#cu').textContent=fmtM(S.cu||0);
-  const qb=$('#qb'),n=readyQuests().length;qb.textContent=n;qb.style.display=n?'flex':'none';
+  const qb=$('#qb'),n=readyQuests().length+qsReadyN();qb.textContent=n;qb.style.display=n?'flex':'none';
   $('#cb').style.display=((S.cls==='wanderer'&&S.lv>=CLASS_LV)||canUp())?'flex':'none';
   if(canUp()&&upNote!==S.tier){upNote=S.tier;toast('🌟 Klassenentwicklung bereit! (Charakter)');}
 }
@@ -3073,6 +3231,7 @@ document.addEventListener('click',ev=>{
       break;
     case 'qtab':qtab=b.dataset.t;openSheet('quests');break;
     case 'qclaim':claimQuest(b.dataset.id);break;
+    case 'qsdone':qsComplete(b.dataset.k,b.dataset.i);break;
     case 'loc':if(!S.test&&(gpsDenied||watchId==null))startGPS();follow=true;$('#loc').classList.remove('off');if(P)map.setView([P.lat,P.lon],Math.max(map.getZoom(),17));break;
   }
 });
@@ -3099,7 +3258,7 @@ setInterval(()=>{
   if(sel)renderCard();
   updateSkillUI();exhUI();
   if(tc%5===0)save();
-  syncTick();
+  syncTick();try{qsTick();}catch(e){}
   if(tc%300===0)pruneCd();
   gpsWatch();
 },1000);
@@ -3119,7 +3278,7 @@ try{const n=sessionStorage.getItem('ruinwalk_del_note');if(n){sessionStorage.rem
 if(window.__RW_TEST)window.__RW={get S(){return S;},set S(v){S=v;},get sel(){return sel;},set sel(v){sel=v;},get P(){return P;},get nextAtk(){return nextAtk;},set nextAtk(v){nextAtk=v;},
   get psn(){return psn;},set psn(v){psn=v;},get gpsLost(){return gpsLost;},set gpsLost(v){gpsLost=v;},
   KEY,SLOT,ACTIVE,AUTH,tlBeat,tlRead,tlKey,TAB,acCopies,acMove,lockGate,acConflictOpen,acConflictKeep,acConflictLoad,acLogoutAsk,acOpenChanges,SY,syncPush,syncTick,syncFlush,syncAdopt,syncStatus,syKey,syncHash,cloudState,cloudStartPlan,cloudCacheReplace,acPlay,acCreateCloud,cloudKey,cloudMetaKey,readMeta,writeMeta,cloudCachePut,cloudCaches,switchCloud,CLOUD_ID_RE,createChar,save,sanitize,def,regen,pruneCd,toast,getBase,gearOf,addGear,equip,canEquip,fixEq,fixGear,upgradeGear,craftGear,craft,addXP,maxHP,defense,atk,critCh,gVal,gSell,gStats,SB,
-  strike,shoot,monsterHit,faint,setPos,countWalk,select,refreshWorld,cellEnts,areaEnts,usePotion,useItem,rollGear,rollPathSet,rollSet,have,add,claimQuest,checkQuests,kbInc,cnt,giveReward,rewardText,qGoals,qVal,readyQuests,earn,hud,openSheet,
+  strike,shoot,monsterHit,faint,setPos,countWalk,select,refreshWorld,cellEnts,areaEnts,usePotion,useItem,rollGear,rollPathSet,rollSet,have,add,claimQuest,checkQuests,QS,qsSync,qsComplete,qsBook,qsTick,qsOn,qsHTML,kbInc,cnt,giveReward,rewardText,qGoals,qVal,readyQuests,earn,hud,openSheet,
   ents,roam,eng,SETS,SETD,PATHS,MOBS,GR,RECIPES,QUESTS,ITEMS,NODES,SELL,BUY,ABIL,CW,TIERS,COIN,HAB,CLASSES,SSLOTS,ARM,ATYPES,ARMT,SECRET,UPQ,effClass,UPCOST,UPFEE,UPMAX,UP_LV,LV_CAP,QM,QN,
   wK,oK,enc,gBuyPrice,rollQ,DROPQ,RDROPQ,DROPT,DROPCH,RDROPCH,pickMob,hash,mulberry,dist,DLAT,DLON,RANGE,gpsWatch,setLastFix:v=>{lastFix=v;},setWatch:v=>{watchId=v;},setWatchStart:v=>{watchStart=v;lastRestart=v;},get watchId(){return watchId;},get gpsDenied(){return gpsDenied;},get lastRestart(){return lastRestart;},onPos,onErr,startGPS,roamTick,
   cellCache,pickType,worldBand,effBand,mobOf,setHome,homeCap,regDist,posReg,homeMove,homeWait,BAND_MIN,BAND_LV,BSC,zoneUI,tutMaybe,get lastGps(){return lastGps;},set lastGps(v){lastGps=v;},set lastFixT(v){lastFix=v;},
