@@ -21,6 +21,7 @@ const FPS = 30, ENDE = 2.4, UEB = 0.4;
 const ROOT = path.join(TMP, 'spiel'); fs.mkdirSync(ROOT);
 cp.execSync(`git archive HEAD index.html pxdom.js sprites.js sprites_chars.js sprites_figs.js sprites_gear.js sprites_items.js sprites_mobs.js sprites_skills.js figs items status assets tests | tar -x -C "${ROOT}"`, { cwd: REPO });
 fs.cpSync(path.join(REPO, '.claude/skills/ruinwalk-grafik/fonts'), path.join(ROOT, '_fonts'), { recursive: true });
+fs.cpSync(path.join(REPO, 'marketing/grafiken/sprites'), path.join(ROOT, '_sprites'), { recursive: true });   // echte Monster-Sprites (sprites-export.js) für die Hook-Tafel
 let LF = process.env.LEAFLET_DIR;
 if (!LF) { const d = path.join(TMP, 'leaflet'); fs.mkdirSync(d); cp.execSync('npm pack leaflet@1.9.4 --silent', { cwd: d }); cp.execSync('tar xzf leaflet-1.9.4.tgz', { cwd: d }); LF = path.join(d, 'package/dist'); }
 const H = require(path.join(ROOT, 'tests/harness.js')), U = require(path.join(ROOT, 'tests/util.js'));
@@ -31,8 +32,13 @@ const EBENE = `(() => { if (document.getElementById('rwE')) return;
    "#rwE{position:fixed;left:0;right:0;top:404px;z-index:2147483647;pointer-events:none;text-align:center;font-family:'Crimson Text',serif}" +
    "#rwE .k{display:inline-block;font:700 12.5px Cinzel,serif;letter-spacing:.16em;color:#f0c982;text-transform:uppercase;background:#120f0de6;border:1px solid rgba(216,164,93,.6);padding:4px 10px;border-radius:3px}" +
    "#rwE .s{display:block;margin:8px auto 0;max-width:330px;font:600 19px/1.25 'Crimson Text',serif;color:#f3e8d8;background:#120f0de0;border:1px solid rgba(216,164,93,.45);padding:7px 14px;border-radius:5px;transition:opacity .2s}" +
-   "#rwE .s:empty{opacity:0}";
-  document.head.appendChild(st); const d = document.createElement('div'); d.id = 'rwE'; d.innerHTML = '<span class="k"></span><span class="s"></span>'; document.body.appendChild(d); })()`;
+   "#rwE .s:empty{opacity:0}#rwE .k:empty{display:none}" +
+   // Hook-Tafel für die erste Sekunde (Regel 13_beitragsmix_serien.md, Abschnitt 2): Motiv groß (echtes Sprite aus marketing/grafiken/sprites/) + Hook-Zeile ≤ 6 Wörter, oben über der Kampfkarte, Spielszene darunter bleibt sichtbar
+   "#rwH{position:fixed;left:12px;right:12px;top:8px;z-index:2147483647;pointer-events:none;display:flex;align-items:center;gap:12px;background:#120f0d;border:2px solid rgba(216,164,93,.7);border-radius:8px;padding:10px 14px}" +
+   "#rwH[hidden]{display:none}#rwH img{width:128px;height:128px;image-rendering:pixelated;flex:none}" +
+   "#rwH .hk{font:700 11.5px Cinzel,serif;letter-spacing:.16em;color:#f0c982;text-transform:uppercase}#rwH .ht{font:700 27px/1.15 Cinzel,serif;color:#f3e8d8;margin-top:6px}";
+  document.head.appendChild(st); const d = document.createElement('div'); d.id = 'rwE'; d.innerHTML = '<span class="k"></span><span class="s"></span>'; document.body.appendChild(d);
+  const h = document.createElement('div'); h.id = 'rwH'; h.hidden = true; h.innerHTML = '<img alt=""><div><div class="hk"></div><div class="ht"></div></div>'; document.body.appendChild(h); })()`;
 
 async function aufnahme(browser, url, seed, szene) {
   const ctx = await browser.newContext({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 1080 / 405, isMobile: true, hasTouch: true });
@@ -48,16 +54,19 @@ async function aufnahme(browser, url, seed, szene) {
   await p.evaluate(() => { window.__rwMeld = []; new MutationObserver(() => window.__rwMeld.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); });
   if (process.env.RW_REELS_DEBUG) { p.on('console', m => console.log('  [spiel] ' + m.text())); await p.evaluate(() => { new MutationObserver(() => console.log('toast: ' + document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); }); } await p.evaluate(() => document.fonts.ready);
   // Screencast: Bilder nur während „aktiv“, Pausen werden aus der Zeitachse entfernt
-  const cdp = await ctx.newCDPSession(p), bilder = []; let aktiv = false, versatz = 0, pauseAb = 0, nr = 0;
+  const cdp = await ctx.newCDPSession(p), bilder = []; let aktiv = false, versatz = 0, pauseAb = 0, nr = 0, abZeit = 0;
   const ordner = fs.mkdtempSync(path.join(TMP, 'f-'));
   cdp.on('Page.screencastFrame', f => { cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
-    if (!aktiv) return; const datei = path.join(ordner, `${String(++nr).padStart(5, '0')}.jpg`); fs.writeFileSync(datei, Buffer.from(f.data, 'base64'));
+    if (!aktiv || f.metadata.timestamp < abZeit) return; /* verspätet zugestellte Bilder von vor start() verwerfen (sonst veraltetes erstes Bild ohne Hook) */ const datei = path.join(ordner, `${String(++nr).padStart(5, '0')}.jpg`); fs.writeFileSync(datei, Buffer.from(f.data, 'base64'));
     bilder.push({ t: f.metadata.timestamp - versatz, datei }); });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
   const A = {
     p, warte: ms => p.waitForTimeout(ms),
     sag: (k, s) => p.evaluate(([k, s]) => { const e = document.getElementById('rwE'); if (k !== null) e.querySelector('.k').textContent = k; e.querySelector('.s').textContent = s || ''; }, [k, s]),
-    start: () => { aktiv = true; if (pauseAb) versatz += Date.now() / 1000 - pauseAb; pauseAb = 0; return p.evaluate(() => { document.getElementById('rwE').style.outline = '0px solid transparent'; }); },
+    hook: (bild, kicker, text) => p.evaluate(([b, k, t]) => { const h = document.getElementById('rwH'); if (!b) { h.hidden = true; return; }
+      h.querySelector('img').src = b; h.querySelector('.hk').textContent = k; h.querySelector('.ht').textContent = t; h.hidden = false;
+      return h.querySelector('img').decode().catch(() => {}); }, [bild, kicker, text]),
+    start: () => { aktiv = true; abZeit = Date.now() / 1000; if (pauseAb) versatz += Date.now() / 1000 - pauseAb; pauseAb = 0; return p.evaluate(() => { document.getElementById('rwE').style.outline = '0px solid transparent'; }); },
     pause: async () => { await p.waitForTimeout(60); A.ende = Date.now() / 1000 - versatz; aktiv = false; pauseAb = Date.now() / 1000; },
     // Zuschlagen, sobald der Knopf frei ist (echter Klick auf den Spielknopf)
     // näher heranzoomen (wie Zwei-Finger-Zoom im Spiel, maxZoom 19) und auf die Spielfigur zentrieren
@@ -147,8 +156,10 @@ const SZENEN = {
       const ok = await A.p.evaluate(() => { const R = __RW; const id = T.place('igel'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon + 0.00004, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.select(id);
         T.rand([], .3); return true; });   // Zufall fest: kein kritischer Treffer, Fell fällt (40 %-Chance, echtes mögliches Ergebnis)
       if (!ok) throw new Error('kein Waldigel gefunden');
-      await A.zoom(19); await A.warte(500); await A.sag('Kreatur der Woche #1', 'Der Waldigel. Klein, friedlich, stachelig.');
-      await A.start(); await A.schlag(); await A.warte(700);
+      // Hook ab Bild 1 (9.12.2026): Waldigel groß (Sprite m_igel) + „Der Waldigel sticht zurück.“ (4 Wörter), dazu sofort der erste Schuss
+      await A.zoom(19); await A.sag('', ''); await A.hook('/_sprites/m_igel.png', 'Kreatur der Woche #1', 'Der Waldigel sticht zurück.'); await A.warte(500);
+      await A.start(); await A.schlag(); await A.warte(1700);
+      await A.hook(null); await A.sag('Kreatur der Woche #1', 'Klein, friedlich, stachelig.'); await A.warte(900);
       await A.p.evaluate(() => document.querySelector('#card [data-a=info]').click());   // Details im Kampf einblenden (ⓘ)
       await A.sag(null, 'Dornen: Jeder Treffer sticht zurück.'); await A.warte(2900);
       await A.sag(null, 'Lebt im Wald und auf Wiese und Feld.'); await A.warte(2500);
