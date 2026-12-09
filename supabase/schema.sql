@@ -799,16 +799,20 @@ begin
 end $$;
 
 ------------------------------------------------------------------------------------------------
--- Client-RPC: quest_state (Paket 2: liest Charakterdaten, schreibt nur die globale Rotation; Tages-/Wochenaktivierung gesperrt bis Paket 3, K1/K2).
+-- Client-RPC: quest_state (Paket 2: liest Charakterdaten, schreibt nur die globale Rotation; Paket 3d/Q4: begrenzte Antwort, B4, und zutreffende Angabe aktivierung).
 -- Wegen der Rotation keine schreibgeschützte Transaktion (PostgREST: POST, nicht GET). Scheitert der Aufruf, wird auch die Rotation zurückgenommen.
 ------------------------------------------------------------------------------------------------
 -- Sperrfolge: Rotation (eigene Anweisungen, VOR jeder Charaktersperre) -> Profil (for key share, wie save_character/delete_character seit B-4)
 -- -> Charakterzeile (for key share: schützt nur vor gleichzeitigem Löschen; save_character wartet höchstens kurz) -> Lesen der Questzeilen ohne Sperre.
 -- Keine Beratungssperre der Instanzen (rwi), daher kein Zyklus mit create_group/group_join/on_character_deleted (B-6). Nur unter READ COMMITTED.
 -- Fremde, gelöschte oder nicht vorhandene Charaktere: not_found (verrät nichts). Platz 3 ohne Berechtigung: character_locked.
+-- Paket 3d (Q4, docs/QUEST_PAKET3D_BERICHT.md): Die Antwort wächst nicht mehr mit der Zeit (B4). quests = nur die Questzeilen der laufenden Tages- und
+-- Wochenperiode (inst_key d:<tag> bzw. w:<woche>; mehr zeigt der Client nicht an, qsCur). gutschriften = alle, deren Frist läuft oder vor höchstens
+-- 14 Tagen endete: laufende (offen/im_spielstand) zum Buchen, endgueltig/verfallen nur so lange, wie der Client sie zum Bereinigen seiner rid-Liste
+-- (S.qrid, qsBook) braucht. aktivierung = {tag_woche: Aktivierung möglich (bestätigtes Level, kein Testmodus), grund: null | level_unconfirmed | testmodus}.
 create or replace function public.quest_state(p_character uuid) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare uid uuid := auth.uid(); t timestamptz := clock_timestamp(); dt date; dw date; sl smallint; cf record; res jsonb;
+declare uid uuid := auth.uid(); t timestamptz := clock_timestamp(); dt date; dw date; sl smallint; tm text; cf record; res jsonb;
 begin
   if uid is null then raise exception 'not_authenticated' using errcode = 'PT401'; end if;
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'read_committed_required' using errcode = '25000'; end if;
@@ -821,7 +825,7 @@ begin
   -- 2. Profil (key share), 3. Charakterzeile
   perform 1 from public.profiles where account_id = uid for key share;
   if not found then raise exception 'not_found' using errcode = 'PT404'; end if;
-  select slot_number into sl from public.characters where character_id = p_character and account_id = uid for key share;
+  select slot_number, character_data ->> 'test' into sl, tm from public.characters where character_id = p_character and account_id = uid for key share;
   if sl is null then raise exception 'not_found' using errcode = 'PT404'; end if;
   if sl = 3 and not public.has_entitlement(uid, 'third_character_slot') then raise exception 'character_locked' using errcode = 'PT403'; end if;
   -- 4. Lesen (ohne Sperre)
@@ -836,7 +840,8 @@ begin
                           unnest(q.quest_keys, q.versionen) with ordinality as u(k, v, o) where q.periode_typ = 'tag' and q.periode_datum = dt), '[]'),
        'woche', coalesce((select jsonb_agg(jsonb_build_object('quest_key', u.k, 'version', u.v) order by u.o) from public.quest_rotation q,
                           unnest(q.quest_keys, q.versionen) with ordinality as u(k, v, o) where q.periode_typ = 'woche' and q.periode_datum = dw), '[]')),
-    'aktivierung', jsonb_build_object('tag_woche', false, 'grund', 'gesperrt_bis_paket_3'),
+    'aktivierung', jsonb_build_object('tag_woche', tm is distinct from 'true' and cf.level is not null,   -- wie quest_aktivieren (Testmodus: not_found, ohne Level: level_unconfirmed)
+                                      'grund', case when tm = 'true' then 'testmodus' when cf.level is null then 'level_unconfirmed' end),
     'stufe', public.quest_stufe(cf.level),
     'bestaetigt', case when cf is null then null else jsonb_build_object('level', cf.level, 'zaehler', cf.zaehler, 'story_done', to_jsonb(cf.story_done)) end,
     'events', coalesce((select jsonb_agg(jsonb_build_object('event_key', e.event_key, 'start_at', e.start_at, 'end_at', e.end_at) order by e.event_key)
@@ -844,13 +849,14 @@ begin
     'quests', coalesce((select jsonb_agg(jsonb_build_object('quest_key', q.quest_key, 'inst_key', q.inst_key, 'version', q.version, 'status', q.status,
                           'periode_datum', q.periode_datum, 'stufe', q.stufe, 'menge_soll', q.menge_soll, 'start_stand', q.start_stand, 'npc_ref', q.npc_ref,
                           'aktiviert_am', q.aktiviert_am, 'abgeschlossen_am', q.abgeschlossen_am) order by q.quest_key, q.inst_key)
-                          from public.character_quests q where q.character_id = p_character), '[]'),
-    -- Gutschriften mit verzögert berechnetem Zustand (Fristende ohne Cron); geschrieben wird der Zustand erst in Paket 3.
+                          from public.character_quests q where q.character_id = p_character
+                           and q.inst_key in ('d:' || to_char(dt, 'YYYY-MM-DD'), 'w:' || to_char(dw, 'YYYY-MM-DD'))), '[]'),   -- nur laufende Perioden (B4)
+    -- Gutschriften mit verzögert berechnetem Zustand (Fristende ohne Cron; festgeschrieben beim Speichern). Nur Frist läuft oder endete vor <= 14 Tagen (B4).
     'gutschriften', coalesce((select jsonb_agg(jsonb_build_object('rid', g.rid, 'belohnung', g.belohnung, 'status',
                           case when t > g.gueltig_bis and g.status = 'im_spielstand' then 'endgueltig'
                                when t > g.gueltig_bis and g.status = 'offen' then 'verfallen' else g.status end,
                           'gueltig_bis', g.gueltig_bis) order by g.rid)
-                          from public.quest_rewards g where g.character_id = p_character), '[]'));
+                          from public.quest_rewards g where g.character_id = p_character and g.gueltig_bis > t - interval '14 days'), '[]'));
   return res;
 end $$;
 
@@ -897,11 +903,12 @@ end $$;
 -- Profil (key share) und Charakterzeile (for update) sind gehalten; hier folgen character_confirmed (for update) -> quest_audit (nur einfügen)
 -- -> quest_rewards (Quest-Sperrfolge, keine Beratungssperre). Identität nur aus auth.uid() (eigener Charakter), nie aus Parametern.
 -- Testmodus (p_data.test = true): keine Übernahme, Zeitbezüge bleiben stehen. Unplausible Werte werden gekürzt (verzögert), nie abgelehnt (F3).
+-- Paket 3d (Q4): danach Abgleich offen <-> im_spielstand mit der rid-Liste des Spielstands (p_data.qrid, auch im Testmodus), VOR dem Fristblock.
 create or replace function public.quest_nach_speichern(p_id uuid, p_data jsonb) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); erstellt timestamptz; cf record; neu boolean; t timestamptz; te numeric;
         z jsonb; zt jsonb; lvl int; lc int; geaendert boolean := false; faellig jsonb[] := '{}';
-        k text; r numeric; cv numeric; cw numeric; tk numeric; ue numeric; l0 int; rest numeric;
+        k text; r numeric; cv numeric; cw numeric; tk numeric; ue numeric; l0 int; rest numeric; ql text[];
 begin
   if uid is null then raise exception 'not_authenticated' using errcode = 'PT401'; end if;
   select c.created_at into erstellt from public.characters c where c.character_id = p_id and c.account_id = uid;
@@ -970,8 +977,18 @@ begin
                            and a.grund = 'bestaetigung_rueckstand' and a.detail->>'schluessel' = f.d->>'schluessel');
     end if;
   end if;
+  -- Paket 3d (Q4): Abgleich offen <-> im_spielstand – auch im Testmodus (Entscheidung Pascal: der Status folgt nur dem gespeicherten Dokument).
+  -- im_spielstand genau dann, wenn die rid in der rid-Liste dieses Spielstands steht (quest_qrid: nur Strings, höchstens die letzten 1000), sonst offen.
+  -- Nur eigene Gutschriften, deren Frist noch mindestens 1 s läuft (der Wächter quest_rewards_guard erlaubt offen <-> im_spielstand nur bis gueltig_bis;
+  -- mit dem Abstand lehnt er hier nie ab, Speichern scheitert also nicht); nur Zeilen, deren Status sich ändert. endgueltig/verfallen sind nicht in der
+  -- Auswahl (und der Wächter verbietet jeden Rückweg). Steht VOR dem Fristblock: Nach Fristende gilt der zuletzt abgeglichene Status.
+  ql := public.quest_qrid(p_data);
+  update public.quest_rewards g set status = case when g.rid in (select unnest(ql)) then 'im_spielstand' else 'offen' end   -- in (select …): Hash statt Liste
+   where g.character_id = p_id and g.status in ('offen', 'im_spielstand') and g.gueltig_bis > clock_timestamp() + interval '1 second'
+     and (g.status = 'im_spielstand') <> (g.rid in (select unnest(ql)))
+     and exists (select 1 from public.characters c where c.character_id = g.character_id and c.account_id = uid);
   -- Gutschriften nach Fristende verzögert festschreiben (nur aus gespeichertem Status + Serverzeit, ohne Clientliste):
-  -- im_spielstand -> endgueltig, offen -> verfallen. Der Abgleich offen <-> im_spielstand (rid-Liste) folgt mit Paket 3b/3c.
+  -- im_spielstand -> endgueltig, offen -> verfallen (Abgleich davor: Paket 3d).
   update public.quest_rewards g set status = case g.status when 'im_spielstand' then 'endgueltig' else 'verfallen' end
    where g.character_id = p_id and g.status in ('offen', 'im_spielstand') and g.gueltig_bis < clock_timestamp();
 end $$;
@@ -1151,6 +1168,25 @@ begin
    where g.character_id = p_character and g.rid = qr.quest_key || '|' || qr.inst_key
      and exists (select 1 from public.characters c where c.character_id = g.character_id and c.account_id = uid);
   return res;
+end $$;
+
+------------------------------------------------------------------------------------------------
+-- Quests – Paket 3d: Abgleich und Begrenzung (Q4; docs/QUEST_PAKET3D_BERICHT.md)
+--  * Abgleich offen <-> im_spielstand beim Speichern (quest_nach_speichern, oben): der Status einer laufenden Gutschrift folgt der rid-Liste des
+--    gespeicherten Spielstands (p_data.qrid); Rücksetzen auf einen älteren Stand ohne die rid setzt sie wieder auf offen. endgueltig/verfallen bleiben.
+--  * quest_state (oben) liefert nur laufende Perioden und Gutschriften mit laufender oder vor höchstens 14 Tagen beendeter Frist (B4).
+------------------------------------------------------------------------------------------------
+-- rid-Liste aus dem Spielstand (rein, wirft nie): nur ein Array zählt, davon höchstens die LETZTEN 1000 Einträge (der Client hängt neue rids hinten an
+-- und behält die neuesten 1000, S.qrid); Nicht-Strings und Strings über 160 Byte (länger als jede rid) werden ignoriert. Sonst leere Liste.
+create or replace function public.quest_qrid(p_data jsonb) returns text[] language plpgsql immutable set search_path = public, pg_temp as $$
+declare a jsonb; n int;
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or jsonb_typeof(p_data -> 'qrid') is distinct from 'array' then return '{}'; end if;
+  a := p_data -> 'qrid';
+  n := jsonb_array_length(a);
+  return coalesce((select array_agg(x.v order by x.i) from (select i, a ->> i as v from generate_series(greatest(n - 1000, 0), n - 1) i
+                                                          where jsonb_typeof(a -> i) = 'string') x
+                    where octet_length(x.v) <= 160), '{}');
 end $$;
 
 ------------------------------------------------------------------------------------------------

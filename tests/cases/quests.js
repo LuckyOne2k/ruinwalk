@@ -286,4 +286,23 @@ module.exports={
   t=await sheet(p);const tag=t.slice(t.indexOf('Tagesquests'),t.indexOf('Wochenquests'));
   eq([tag.indexOf('Holz fürs Lager')<tag.indexOf('✓ Jagdtag'),tag.includes('Belohnung erhalten: 200 XP')],[true,true]);
   eq(p.errors,[]);await p.context().close();},
+ /* ---------- Paket 3d, QA (rw-qa): begrenzte Antwort von quest_state (Q4, B4) ---------- */
+ 'QA Paket 3d: begrenzte Antwort – alte Perioden fehlen, Gutschriften > 14 Tage nach Frist fehlen; Buchung, Bereinigung und Anzeige bleiben korrekt':async(T,eq)=>{
+  const Y='tg:jagd|d:2026-12-07',ALT='tg:holz|d:2026-11-01',V='tg:holz|d:2026-11-20',now=Date.parse(DAY+'T12:00:00Z');
+  const {p,st}=await mkq(T,{data:{qrid:[ALT,V]},more:st=>{const q=st.qc(SID);
+    q.quests.push({key:'tg:jagd',inst:'d:2026-12-07',version:1,status:'abgeschlossen',stufe:2,menge:{kills:5},start:{kills:0}},
+                  {key:'tg:holz',inst:'d:2026-11-01',version:1,status:'verfallen',stufe:2,menge:{'col.holz':4},start:{'col.holz':0}});
+    q.rewards.push({rid:Y,belohnung:{kupfer:55},status:'offen',bis:now+13*864e5},          // gestern abgeschlossen, Frist läuft: wird geliefert und gebucht
+                   {rid:ALT,belohnung:{kupfer:66},status:'im_spielstand',bis:now-15*864e5},  // Frist vor 15 Tagen beendet: nicht geliefert (rid bleibt harmlos in der Liste)
+                   {rid:V,belohnung:{kupfer:77},status:'offen',bis:now-13*864e5});}});       // Frist vor 13 Tagen beendet: verfallen geliefert, rid fällt aus der Liste
+  const s0=await state(p);await qsOk(p);await until(async()=>(await state(p)).qrid.includes(Y),'gestrige Gutschrift gebucht');
+  const d=await p.evaluate(()=>__RW.QS.d),s1=await state(p);
+  eq(d.quests.map(x=>x.quest_key+'|'+x.inst_key).sort(),[RH,RJ,RW].sort(),'nur laufende Perioden');
+  eq(d.gutschriften.map(g=>g.rid+'='+g.status).sort(),[V+'=verfallen',Y+'=offen'],'Gutschriften im 14-Tage-Fenster');
+  eq(d.aktivierung,{tag_woche:true,grund:null});
+  eq([s1.cu-s0.cu,s1.qrid],[55,[ALT,Y]],'gestrige Gutschrift genau einmal, verfallene rid entfernt, nicht gelieferte bleibt');
+  await until(()=>(srv(st).data.qrid||[]).includes(Y),'gespeichert');eq(st.qc(SID).rewards.find(g=>g.rid===Y).status,'im_spielstand','Abgleich');
+  const t=await sheet(p);eq([t.includes('Jagdtag'),t.includes('Holz fürs Lager'),t.includes('Lange Wanderung'),(t.match(/Jagdtag/g)||[]).length],[true,true,true,1],'Anzeige nur aktuelle Periode');
+  await p.reload();await p.waitForFunction(()=>window.__RW&&window.__RW.S);await qsOk(p);await sleep(300);eq((await state(p)).cu,s1.cu,'nach Neuladen keine doppelte Anwendung');
+  eq(p.errors,[]);await p.context().close();},
 };

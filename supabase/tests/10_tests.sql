@@ -838,7 +838,7 @@ create temp table qs_vorher as select (select count(*) from public.character_que
 grant select on qs_vorher to authenticated;
 select tap.as_user('a1000000-0000-0000-0000-0000000000a1');
 create temp table qs as select public.quest_state('c1000000-0000-0000-0000-0000000000c1') j;
-select tap.ok((select j->'aktivierung'->>'tag_woche' = 'false' and j->'aktivierung'->>'grund' = 'gesperrt_bis_paket_3' from qs),'quest_state: Tages-/Wochenaktivierung gesperrt (K2)');
+select tap.ok((select j->'aktivierung' = '{"tag_woche":true,"grund":null}'::jsonb from qs),'quest_state: aktivierung zutreffend (bestätigtes Level vorhanden, kein Testmodus -> möglich; Sollwert Paket 3d statt gesperrt_bis_paket_3)');
 select tap.ok((select (j->>'stufe')::int = 3 and (j->'bestaetigt'->>'level')::int = 21 from qs),'quest_state: Stufe nur aus bestätigtem Level (21 -> 3), nicht aus dem Spielstand (lv 49)');
 select tap.ok((select (j->'perioden'->'tag'->>'datum')::date = public_tag and (j->'perioden'->'woche'->>'datum')::date = public_woche
                  from qs, lateral (select (((j->>'server_zeit')::timestamptz at time zone 'Europe/Berlin') - interval '9 hours')::date as public_tag) a,
@@ -847,7 +847,7 @@ select tap.ok((select (j->'perioden'->'tag'->>'ende')::timestamptz > (j->>'serve
 select tap.ok((select jsonb_array_length(j->'rotation'->'tag') between 1 and 3 from qs),'quest_state: legt die Tagesrotation an und liefert sie');
 select tap.ok((select j->'rotation'->'tag' = (select jsonb_agg(jsonb_build_object('quest_key',u.k,'version',u.v) order by u.o) from public.quest_rotation r, unnest(r.quest_keys, r.versionen) with ordinality u(k,v,o)
                  where r.periode_typ='tag' and r.periode_datum=(j->'perioden'->'tag'->>'datum')::date) from qs),'quest_state: Rotation = gespeicherte Rotation der Periode');
-select tap.ok((select jsonb_array_length(j->'quests') = 2 and jsonb_array_length(j->'gutschriften') = 2 from qs),'quest_state: liefert eigene Questzeilen und Gutschriften');
+select tap.ok((select jsonb_array_length(j->'quests') = 0 and jsonb_array_length(j->'gutschriften') = 2 from qs),'quest_state: liefert eigene Gutschriften; Questzeilen nur der laufenden Perioden (Story-Zeile und Tageszeile vom 24.11. nicht; Sollwert Paket 3d, B4)');
 select tap.ok((select exists (select 1 from jsonb_array_elements(j->'gutschriften') g where g->>'rid' = 'tg:test_a|d:2026-11-24' and g->>'status' = 'verfallen') from qs),'quest_state: Gutschriftstatus nach Fristende');
 select tap.ok((select exists (select 1 from jsonb_array_elements(j->'events') e where e->>'event_key' = 'test_fest') and not exists (select 1 from jsonb_array_elements(j->'events') e where e->>'event_key' = 'test_bald') from qs),'quest_state: nur laufende Events');
 select tap.is((select public.quest_state('c1000000-0000-0000-0000-0000000000c1')->'rotation'),(select j->'rotation' from qs),'quest_state: wiederholter Aufruf liefert dieselbe Rotation');
@@ -874,7 +874,8 @@ select tap.ok((select position('quest_rotation_sichern(''tag''' in prosrc) > 0
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like any(array['quest%','character_quests_guard','character_confirmed_guard','npc_defs_guard'])
                 and p.proname not in ('quest_bereich','quest_ziele_ok','quest_inst_ok','quest_inst_datum','quest_zaehler_ok','quest_periode_datum','quest_periode_start','quest_stufe','quest_rotation_wahl',
                                       'quest_zeit_ok','quest_raten','quest_level_sekunden','quest_clientwert',   -- reine Rechenfunktionen ohne Tabellenzugriff (Paket 3a)
-                                      'quest_belohnung_grenzen','quest_belohnung_ok','quest_belohnung_stufe','quest_menge')   -- (Paket 3b)
+                                      'quest_belohnung_grenzen','quest_belohnung_ok','quest_belohnung_stufe','quest_menge',   -- (Paket 3b)
+                                      'quest_qrid')   -- (Paket 3d)
                 and not (p.prosecdef and p.proconfig::text like '%search_path=public, pg_temp%')),0::bigint,'Quest-Funktionen mit Rechten: SECURITY DEFINER mit festem search_path');
 select tap.is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'quest%' and p.proname not in ('quest_state','quest_aktivieren','quest_complete')
                 and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('anon',p.oid,'execute'))),0::bigint,'Nur quest_state, quest_aktivieren und quest_complete (Paket 3b) sind für Clients ausführbar');
@@ -942,7 +943,7 @@ create temp table qs2 as select public.quest_state('c2000000-0000-0000-0000-0000
 create temp table qs2g as select g->>'rid' rid, g->>'status' status, (g->>'gueltig_bis')::timestamptz bis, (j->>'server_zeit')::timestamptz zeit from qs2, jsonb_array_elements(j->'gutschriften') g;
 select tap.is((select status from qs2g where rid='st:test.3|einmalig'),'endgueltig','quest_state: gespeichert endgueltig -> endgueltig');
 select tap.is((select status from qs2g where rid='st:test.6|einmalig'),'endgueltig','quest_state: im_spielstand nach Fristende (Serverzeit) -> endgueltig, nicht verfallen (Clientangabe ignoriert)');
-select tap.is((select status from qs2g where rid='st:test.4|einmalig'),'im_spielstand','quest_state: im_spielstand vor Fristende bleibt im_spielstand (Clientangabe „endgueltig“ ignoriert)');
+select tap.is((select status from qs2g where rid='st:test.4|einmalig'),'offen','quest_state: im_spielstand vor Fristende wird offen, weil der gespeicherte Stand die rid nicht in qrid führt (Paket 3d); Clientangabe „endgueltig“ ignoriert');
 select tap.is((select status from qs2g where rid='st:test.5|einmalig'),'verfallen','quest_state: offen nach Fristende -> verfallen, nie endgueltig (Clientangabe ignoriert)');
 select tap.ok((select count(*) = 4 and count(*) filter (where rid='st:test.9|einmalig') = 0 from qs2g),'quest_state: nur Gutschriften aus der Datenbank (keine aus dem Spielstand)');
 select tap.ok((select bool_and((status='endgueltig') = (rid in ('st:test.3|einmalig','st:test.6|einmalig'))) and bool_and(status <> 'endgueltig' or rid='st:test.3|einmalig' or bis < zeit) from qs2g),
@@ -950,8 +951,8 @@ select tap.ok((select bool_and((status='endgueltig') = (rid in ('st:test.3|einma
 select tap.as_admin();
 -- Paket 3a: Speichern schreibt den Status nach Fristende fest (nur aus gespeichertem Status + Serverzeit); vor Fristende und Clientangaben ändern nichts
 select tap.is((select string_agg(rid||'='||status, ',' order by rid) from public.quest_rewards where character_id='c2000000-0000-0000-0000-0000000000c2'),
-              'st:test.3|einmalig=endgueltig,st:test.4|einmalig=im_spielstand,st:test.5|einmalig=verfallen,st:test.6|einmalig=endgueltig',
-              'Speichern schreibt nur abgelaufene Gutschriften fest (im_spielstand -> endgueltig, offen -> verfallen), Clientangaben ignoriert (Paket 3a)');
+              'st:test.3|einmalig=endgueltig,st:test.4|einmalig=offen,st:test.5|einmalig=verfallen,st:test.6|einmalig=endgueltig',
+              'Speichern schreibt nur abgelaufene Gutschriften fest (im_spielstand -> endgueltig, offen -> verfallen), Clientangaben ignoriert (Paket 3a); laufende folgen nur qrid (Paket 3d: test.4 ohne rid -> offen)');
 select tap.ok((select level is not null and not exists (select 1 from jsonb_object_keys(zaehler) k where not public.quest_raten() ? k)
                  from public.character_confirmed where character_id='c2000000-0000-0000-0000-0000000000c2'),
               'Speichern legt bestätigte Werte nur aus der Positivliste an, keine Gutschrift-/Questfelder (Paket 3a statt K2-Sperre)');
@@ -1524,5 +1525,229 @@ select tap.is((select count(*) from public.character_quests where character_id='
 delete from auth.users where id in ('a2200000-0000-0000-0000-0000000000a1','a2200000-0000-0000-0000-0000000000b2');
 select tap.is((select count(*) from public.character_quests where character_id::text like 'c2200000%')+(select count(*) from public.character_confirmed where character_id::text like 'c2200000%'),0::bigint,
               'Konto löschen entfernt alle Questdaten der Charaktere (Kaskade)');
+
+-- ===== 23. Quests – Paket 3d: Abgleich offen <-> im_spielstand beim Speichern, Begrenzung von quest_state (Q4; docs/QUEST_PAKET3D_BERICHT.md) =====
+-- Story-Vorlagen st:t23.N (Testwerte, keine Spielinhalte) tragen die Gutschriften; Fristen setzt das Testgerüst (Server), nie der Client.
+select tap.as_admin();
+create schema t23; grant usage on schema t23 to public;
+-- Speichern als Client mit der aktuell sichtbaren Version (fremde Charaktere sieht der Client nicht: Version null -> version_conflict)
+create function t23.speichern(p_c uuid, p_data jsonb) returns int language sql as $$
+  select public.save_character(p_c, (select version from public.characters where character_id = p_c), p_data) $$;
+-- Status der Test-Gutschriften eines Charakters, z. B. 1=offen,2=im_spielstand (Prüfsicht, Server)
+create function t23.st(p_c uuid) returns text language sql security definer set search_path = public, pg_temp as $$
+  select coalesce(string_agg(split_part(quest_key, '.', 2) || '=' || status, ',' order by quest_key), '-') from public.quest_rewards
+   where character_id = p_c and quest_key ~ '^st:t23\.[1-8]$' $$;   -- 9 = Grenzfall (Ausgang zeitabhängig), eigens geprüft
+create function t23.inst(p_typ text, p_zurueck int default 0) returns text language sql security definer set search_path = public, pg_temp as $$
+  select case p_typ when 'tag' then 'd:' else 'w:' end || to_char(public.quest_periode_datum(p_typ, clock_timestamp()) - p_zurueck, 'YYYY-MM-DD') $$;
+grant execute on all functions in schema t23 to public;
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
+ ('a2300000-0000-0000-0000-0000000000a1','q23a@test.de','{"username":"Quest_23a"}',now()),
+ ('a2300000-0000-0000-0000-0000000000b1','q23b@test.de','{"username":"Quest_23b"}',now());
+insert into public.characters(character_id,account_id,slot_number,character_name,character_data) values
+ ('c2300000-0000-0000-0000-0000000000a1','a2300000-0000-0000-0000-0000000000a1',1,'Q23Held','{"lv":5}'),
+ ('c2300000-0000-0000-0000-0000000000a2','a2300000-0000-0000-0000-0000000000a1',2,'Q23Test','{"lv":5,"test":true}'),
+ ('c2300000-0000-0000-0000-0000000000b1','a2300000-0000-0000-0000-0000000000b1',1,'Q23Fremd','{"lv":5}'),
+ ('c2300000-0000-0000-0000-0000000000b2','a2300000-0000-0000-0000-0000000000b1',2,'Q23Neu','{"lv":5}');
+insert into public.quest_defs(quest_key,version,bereich,ziele) select 'st:t23.'||n,1,'story','[{"typ":"kills","basis":1}]' from generate_series(1,9) n;
+insert into public.character_quests(character_id,quest_key,inst_key,version)
+  select c, 'st:t23.'||n, 'einmalig', 1 from unnest(array['c2300000-0000-0000-0000-0000000000a1','c2300000-0000-0000-0000-0000000000a2','c2300000-0000-0000-0000-0000000000b1']::uuid[]) c, generate_series(1,9) n;
+-- A (Held): 1–3 laufend offen, 4 laufend im_spielstand; 5 endgueltig, 6 verfallen (Frist vor 6 Tagen beendet, schon festgeschrieben);
+-- 7 offen und 8 im_spielstand nach Fristende (noch nicht festgeschrieben). B: 1, 2 laufend offen. Testmodus-Charakter: 1 offen, 2 im_spielstand.
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status,angelegt_am,gueltig_bis)
+select 'c2300000-0000-0000-0000-0000000000a1', 'st:t23.'||n, 'einmalig', jsonb_build_object('xp', n), s, now() - a::interval, now() + b::interval
+  from (values (1,'offen','1 day','13 days'),(2,'offen','1 day','13 days'),(3,'offen','1 day','13 days'),(4,'im_spielstand','1 day','13 days'),
+               (5,'im_spielstand','20 days','-6 days'),(6,'offen','20 days','-6 days'),(7,'offen','20 days','-6 days'),(8,'im_spielstand','20 days','-6 days')) v(n,s,a,b);
+update public.quest_rewards set status = case quest_key when 'st:t23.5' then 'endgueltig' else 'verfallen' end
+ where character_id = 'c2300000-0000-0000-0000-0000000000a1' and quest_key in ('st:t23.5','st:t23.6');
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status) values
+ ('c2300000-0000-0000-0000-0000000000b1','st:t23.1','einmalig','{"xp":1}','offen'),('c2300000-0000-0000-0000-0000000000b1','st:t23.2','einmalig','{"xp":2}','offen'),
+ ('c2300000-0000-0000-0000-0000000000a2','st:t23.1','einmalig','{"xp":1}','offen'),('c2300000-0000-0000-0000-0000000000a2','st:t23.2','einmalig','{"xp":2}','im_spielstand');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=im_spielstand,5=endgueltig,6=verfallen,7=offen,8=im_spielstand','23: Ausgangslage A');
+
+-- 23a. quest_qrid: rid-Liste aus dem Spielstand (rein, wirft nie)
+select tap.is(public.quest_qrid(null),'{}'::text[],'quest_qrid: null -> leere Liste');
+select tap.is(public.quest_qrid('[]'),'{}'::text[],'quest_qrid: Spielstand kein Objekt -> leer');
+select tap.is(public.quest_qrid('{"lv":3}'),'{}'::text[],'quest_qrid: ohne qrid -> leer');
+select tap.is(public.quest_qrid('{"qrid":{"st:t23.1|einmalig":true}}'),'{}'::text[],'quest_qrid: Objekt statt Liste -> leer');
+select tap.is(public.quest_qrid('{"qrid":5}'),'{}'::text[],'quest_qrid: Zahl -> leer');
+select tap.is(public.quest_qrid('{"qrid":null}'),'{}'::text[],'quest_qrid: JSON-null -> leer');
+select tap.is(public.quest_qrid('{"qrid":"st:t23.1|einmalig"}'),'{}'::text[],'quest_qrid: einzelner String statt Liste -> leer');
+select tap.is(public.quest_qrid('{"qrid":true}'),'{}'::text[],'quest_qrid: Wahrheitswert -> leer');
+select tap.is(public.quest_qrid('{"qrid":["a",1,null,{"x":"b"},["c"],true,"d",2.5]}'),'{a,d}'::text[],'quest_qrid: nur Strings zählen (Zahl, null, Objekt, Liste, Wahrheitswert ignoriert), Reihenfolge bleibt');
+select tap.ok((select cardinality(l) = 1000 and l[1] = 'r4000' and l[1000] = 'r4999' from (select public.quest_qrid(jsonb_build_object('qrid', (select jsonb_agg('r'||i order by i) from generate_series(0,4999) i))) l) x),
+              'quest_qrid: 5000 Einträge -> nur die letzten 1000 (die neuesten, wie S.qrid im Client)');
+select tap.ok((select cardinality(l) = 1000 and l[1] = 'r0' from (select public.quest_qrid(jsonb_build_object('qrid', (select jsonb_agg('r'||i order by i) from generate_series(0,999) i))) l) x),
+              'quest_qrid: genau 1000 Einträge -> alle');
+select tap.is(public.quest_qrid(jsonb_build_object('qrid', jsonb_build_array(repeat('x',160), repeat('y',161), repeat('z',300000), 'st:t23.1|einmalig'))),
+              array[repeat('x',160),'st:t23.1|einmalig'],'quest_qrid: Strings über 160 Byte (länger als jede rid) werden ignoriert');
+select tap.ok((select provolatile = 'i' and not prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = 'public.quest_qrid(jsonb)'::regprocedure),
+              'quest_qrid: immutable, kein SECURITY DEFINER, fester search_path');
+select tap.ok(not has_function_privilege('anon','public.quest_qrid(jsonb)','execute') and not has_function_privilege('authenticated','public.quest_qrid(jsonb)','execute'),
+              'quest_qrid: für anon und authenticated nicht ausführbar');
+
+-- 23b. Abgleich in beide Richtungen; Fristende greift danach (offen -> verfallen, im_spielstand -> endgueltig)
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig","st:t23.5|einmalig","st:t23.6|einmalig","st:t23.7|einmalig","tg:unbekannt|d:2026-01-01"]}')$$,
+              'Abgleich: Speichern mit rid-Liste gelingt (unbekannte rid ohne Fehler)');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=im_spielstand,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig',
+              'Abgleich: rid in der Liste -> im_spielstand (1), nicht in der Liste -> offen (4 war im_spielstand); nach Fristende offen -> verfallen (7, trotz rid), im_spielstand -> endgueltig (8); endgueltig/verfallen bleiben (5, 6 trotz rid)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig","st:t23.2|einmalig","st:t23.3|einmalig","st:t23.4|einmalig"]}')$$,'Abgleich: zweites Speichern mit allen laufenden rids');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=im_spielstand,2=im_spielstand,3=im_spielstand,4=im_spielstand,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Abgleich: alle laufenden rids im Spielstand -> im_spielstand');
+-- Rücksetzen auf einen älteren Spielstand (Sicherung/zweites Gerät), der die rids 2–4 noch nicht enthält: sie werden wieder offen (der Client bucht sie dann einmal)
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig"]}')$$,'Rücksetzen: alter Spielstand mit nur einer rid gespeichert');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=im_spielstand,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Rücksetzen: rids, die im alten Stand fehlen, sind wieder offen; endgueltig/verfallen bleiben');
+create temp table t23_qs as select public.quest_state('c2300000-0000-0000-0000-0000000000a1') j;
+select tap.ok((select count(*) = 3 from t23_qs, jsonb_array_elements(j->'gutschriften') g where g->>'status' = 'offen' and g->>'rid' in ('st:t23.2|einmalig','st:t23.3|einmalig','st:t23.4|einmalig')),
+              'Rücksetzen: quest_state meldet die Gutschriften wieder als offen (Client bucht sie in den alten Stand)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5}')$$,'Rücksetzen: Spielstand ganz ohne rid-Liste (z. B. vor Paket 3c) gespeichert');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Rücksetzen: ohne rid-Liste sind alle laufenden Gutschriften offen');
+-- endgueltig/verfallen gehen nie zurück, auch nicht mit oder ohne rid
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.5|einmalig","st:t23.6|einmalig","st:t23.7|einmalig","st:t23.8|einmalig"]}')$$,'Endgültig: Speichern mit den rids festgeschriebener Gutschriften');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Endgültig: endgueltig und verfallen bleiben (nie im_spielstand oder offen), laufende ohne rid bleiben offen');
+-- Speichern mit veralteter Version: abgelehnt, nichts abgeglichen (alles zurückgerollt)
+select version as c23v from public.characters where character_id = 'c2300000-0000-0000-0000-0000000000a1' \gset
+select tap.throws(format($f$select public.save_character('c2300000-0000-0000-0000-0000000000a1', %s, '{"lv":5,"qrid":["st:t23.1|einmalig"]}')$f$, :c23v - 1),'version_conflict','Abgleich: Speichern mit veralteter Version -> version_conflict');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Abgleich: abgelehntes Speichern ändert keinen Gutschriftstatus');
+-- Grenzfall: Frist endet in 0,5 s (innerhalb des Abstands von 1 s) -> kein Abgleich, Speichern scheitert nicht am Wächter
+select tap.as_admin();
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status,angelegt_am,gueltig_bis)
+  values ('c2300000-0000-0000-0000-0000000000a1','st:t23.9','einmalig','{"xp":9}','offen',now() - interval '14 days',clock_timestamp() + interval '0.5 seconds');
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.9|einmalig"]}')$$,'Grenzfall: Speichern kurz vor Fristende gelingt');
+select tap.ok((select status in ('offen','verfallen') from public.quest_rewards where character_id = 'c2300000-0000-0000-0000-0000000000a1' and quest_key = 'st:t23.9'),
+              'Grenzfall: Gutschrift mit weniger als 1 s Restfrist wird nicht mehr auf im_spielstand gesetzt (Wächter lehnte sonst ggf. ab)');
+
+-- 23c. Testmodus: Abgleich läuft auch dort (Entscheidung Pascal), bestätigte Werte weiterhin nicht
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a2','{"lv":5,"test":true,"qrid":["st:t23.1|einmalig"]}')$$,'Testmodus: Speichern mit rid-Liste gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a2'),'1=im_spielstand,2=offen','Testmodus: Abgleich in beide Richtungen (1 -> im_spielstand, 2 -> offen)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a2','{"lv":5,"test":true}')$$,'Testmodus: Speichern ohne rid-Liste');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a2'),'1=offen,2=offen','Testmodus: ohne rid-Liste wieder offen');
+select tap.as_admin();
+select tap.is((select count(*) from public.character_confirmed where character_id = 'c2300000-0000-0000-0000-0000000000a2'),0::bigint,'Testmodus: weiterhin keine bestätigten Werte (Paket 3a unverändert)');
+
+-- 23d. Kaputte rid-Listen: Speichern gelingt immer, ungültige Einträge wirken nicht
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig","st:t23.2|einmalig"]}')$$,'Kaputt: Ausgangslage (1, 2 im_spielstand)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":{"st:t23.1|einmalig":true,"0":"st:t23.2|einmalig"}}')$$,'Kaputt: qrid als Objekt -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: qrid als Objekt zählt als leere Liste (alle laufenden offen)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig"]}')$$,'Kaputt: wieder 1 im_spielstand');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":17}')$$,'Kaputt: qrid als Zahl -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: qrid als Zahl zählt als leere Liste');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.1|einmalig"]}')$$,'Kaputt: wieder 1 im_spielstand (2)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":null}')$$,'Kaputt: qrid null -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: qrid null zählt als leere Liste');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":[1,null,{"rid":"st:t23.1|einmalig"},["st:t23.2|einmalig"],true,"ST:T23.3|EINMALIG","st:t23.3|einmalig ","st:t23.4|einmalig"]}')$$,
+              'Kaputt: gemischte Liste (Zahl, null, Objekt, Liste, Wahrheitswert, falsche Schreibweise) -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=offen,4=im_spielstand,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: nur der exakte String wirkt (4), verschachtelte/abweichende Einträge nicht');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1', jsonb_build_object('lv',5,'qrid', (select jsonb_agg(x order by i) from (select 0 i, 'st:t23.1|einmalig' x union all select i, 'r'||i from generate_series(1,4998) i union all select 4999, 'st:t23.2|einmalig') y)))$$,
+              'Kaputt: 5000 Einträge -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=im_spielstand,3=offen,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: von 5000 Einträgen zählen nur die letzten 1000 (rid 1 an Position 1 wirkt nicht, rid 2 am Ende schon)');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1', jsonb_build_object('lv',5,'qrid', jsonb_build_array(repeat('x',300000),'st:t23.3|einmalig',repeat('y',300000),'st:t23.3|einmalig'||repeat(' ',200))))$$,
+              'Kaputt: sehr lange Strings (2 × 300.000 Zeichen) -> Speichern gelingt');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=im_spielstand,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Kaputt: lange Strings ignoriert, die gültige rid wirkt');
+
+-- 23e. Fremde rids und fremde Charaktere: ohne Wirkung
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000b1'),'1=offen,2=offen','Fremd: A speichert rids, die auch B hat (gleicher Schlüssel) -> Gutschriften von B unverändert');
+select tap.throws($$select public.save_character('c2300000-0000-0000-0000-0000000000b1', 1, '{"lv":5,"qrid":["st:t23.1|einmalig"]}')$$,'version_conflict','Fremd: A speichert den Charakter von B -> version_conflict (gleiche Meldung wie falsche Version)');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000b1'),'1=offen,2=offen','Fremd: abgelehnter fremder Speicherversuch ändert keine Gutschrift von B');
+select tap.as_user('a2300000-0000-0000-0000-0000000000b1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000b1','{"lv":5,"qrid":["st:t23.2|einmalig"]}')$$,'Fremd: B speichert eigenen Charakter mit rid-Liste');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000b1'),'1=offen,2=im_spielstand','Fremd: B gleicht nur eigene Gutschriften ab');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=im_spielstand,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Fremd: Gutschriften von A bleiben, wenn B speichert');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a2'),'1=offen,2=offen','Fremd: anderer Charakter desselben Kontos bleibt unberührt');
+select tap.throws($$select public.quest_nach_speichern('c2300000-0000-0000-0000-0000000000a1','{"qrid":["st:t23.1|einmalig"]}')$$,'permission denied|42501','Fremd: quest_nach_speichern ist nicht direkt aufrufbar');
+select tap.as_anon();
+select tap.throws($$select public.save_character('c2300000-0000-0000-0000-0000000000a1',1,'{"lv":5,"qrid":["st:t23.1|einmalig"]}')$$,'permission denied|42501','Anonym: save_character nicht ausführbar');
+select tap.throws($$select public.quest_qrid('{"qrid":["a"]}')$$,'permission denied|42501','Anonym: quest_qrid nicht ausführbar');
+select tap.throws($$select public.quest_state('c2300000-0000-0000-0000-0000000000a1')$$,'permission denied|42501','Anonym: quest_state nicht ausführbar');
+select tap.as_admin();
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=offen,3=im_spielstand,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Anonym: keine Änderung');
+-- Zweiter Charakter desselben Kontos mit abweichendem Stand: das Speichern des einen gleicht nur dessen Gutschriften ab (gleiche rids, gleiches Konto)
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a2','{"lv":5,"test":true,"qrid":["st:t23.1|einmalig"]}')$$,'Fremd: zweiter Charakter speichert rid 1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.2|einmalig","st:t23.3|einmalig"]}')$$,'Fremd: erster Charakter speichert rids 2 und 3');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a2'),'1=im_spielstand,2=offen','Fremd: Speichern des ersten Charakters ändert die Gutschriften des zweiten nicht (gleiches Konto, gleiche rids)');
+select tap.is(t23.st('c2300000-0000-0000-0000-0000000000a1'),'1=offen,2=im_spielstand,3=im_spielstand,4=offen,5=endgueltig,6=verfallen,7=verfallen,8=endgueltig','Fremd: erster Charakter gleicht nur eigene ab');
+select tap.as_admin();
+
+-- 23f. quest_state begrenzt (B4): laufende Perioden, Gutschriften mit laufender oder vor höchstens 14 Tagen beendeter Frist; Format wie bisher
+select tap.as_admin();
+insert into public.quest_defs(quest_key,version,bereich,ziele) values ('tg:t23_a',1,'tag','[{"typ":"kills","basis":1}]'),('wo:t23_w',1,'woche','[{"typ":"kills","basis":1}]');
+create temp table t23_st as select public.quest_stufe(level) s from public.character_confirmed where character_id = 'c2300000-0000-0000-0000-0000000000a1';
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand)
+select 'c2300000-0000-0000-0000-0000000000a1'::uuid, k, i, 1, public.quest_inst_datum(i), (select s from t23_st), '{"kills":1}'::jsonb, '{"kills":0}'::jsonb
+  from (values ('tg:t23_a', t23.inst('tag')), ('tg:t23_a', t23.inst('tag', 1)), ('wo:t23_w', t23.inst('woche')), ('wo:t23_w', t23.inst('woche', 7))) v(k, i)
+union all
+select 'c2300000-0000-0000-0000-0000000000a1', 'tg:t23_a', 'd:' || to_char(date '2025-01-01' + n, 'YYYY-MM-DD'), 1, date '2025-01-01' + n, (select s from t23_st), '{"kills":1}', '{"kills":0}' from generate_series(0, 299) n;
+-- Gutschriften: gestrige Tagesquest offen, Frist vor 13 Tagen beendet (noch nicht festgeschrieben -> verfallen, wird geliefert);
+-- Wochenquest der Vorwoche im_spielstand, Frist vor 15 Tagen beendet (nicht mehr geliefert); 300 alte Tagesquests aus 2025 (nie geliefert)
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status,angelegt_am,gueltig_bis) values
+ ('c2300000-0000-0000-0000-0000000000a1','tg:t23_a',t23.inst('tag', 1),'{"xp":11}','offen',now() - interval '27 days',now() - interval '13 days'),
+ ('c2300000-0000-0000-0000-0000000000a1','wo:t23_w',t23.inst('woche', 7),'{"xp":12}','im_spielstand',now() - interval '29 days',now() - interval '15 days');
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status,angelegt_am,gueltig_bis)
+select 'c2300000-0000-0000-0000-0000000000a1', 'tg:t23_a', 'd:' || to_char(date '2025-01-01' + n, 'YYYY-MM-DD'), '{"xp":1}', 'offen', date '2025-01-01' + n, date '2025-01-15' + n from generate_series(0, 299) n;
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+create temp table t23_q as select public.quest_state('c2300000-0000-0000-0000-0000000000a1') j;
+select tap.ok((select array_agg(e->>'quest_key' || '|' || (e->>'inst_key') order by e->>'quest_key') = array['tg:t23_a|' || t23.inst('tag'), 'wo:t23_w|' || t23.inst('woche')] from t23_q, jsonb_array_elements(j->'quests') e),
+              'Begrenzung: quests nur der laufenden Tages- und Wochenperiode (nicht gestern, nicht Vorwoche, nicht 300 alte, nicht Story)');
+select tap.ok((select array_agg(g->>'rid' order by g->>'rid') = array['st:t23.1|einmalig','st:t23.2|einmalig','st:t23.3|einmalig','st:t23.4|einmalig','st:t23.5|einmalig','st:t23.6|einmalig',
+                                                                     'st:t23.7|einmalig','st:t23.8|einmalig','st:t23.9|einmalig','tg:t23_a|' || t23.inst('tag', 1)] from t23_q, jsonb_array_elements(j->'gutschriften') g),
+              'Begrenzung: gutschriften = laufende (1–4) und Frist vor höchstens 14 Tagen beendet (5–9, gestrige Tagesquest); nicht Vorwoche (15 Tage) und nicht die 300 alten');
+select tap.ok((select bool_and(case g->>'rid' when 'st:t23.5|einmalig' then g->>'status' = 'endgueltig' when 'st:t23.6|einmalig' then g->>'status' = 'verfallen'
+                                              when 'st:t23.8|einmalig' then g->>'status' = 'endgueltig' when 'tg:t23_a|' || t23.inst('tag', 1) then g->>'status' = 'verfallen'
+                                              when 'st:t23.3|einmalig' then g->>'status' = 'im_spielstand' else true end) from t23_q, jsonb_array_elements(j->'gutschriften') g),
+              'Begrenzung: endgueltig/verfallen (gespeichert oder nach Fristende verzögert berechnet) werden zum Bereinigen von S.qrid geliefert');
+select tap.ok((select (select array_agg(k order by k) from jsonb_object_keys(j) k) = array['aktivierung','bestaetigt','events','gutschriften','perioden','quests','rotation','server_zeit','stufe']
+                  and (select bool_and((select array_agg(k order by k) from jsonb_object_keys(e) k) = array['abgeschlossen_am','aktiviert_am','inst_key','menge_soll','npc_ref','periode_datum','quest_key','start_stand','status','stufe','version']) from jsonb_array_elements(j->'quests') e)
+                  and (select bool_and((select array_agg(k order by k) from jsonb_object_keys(g) k) = array['belohnung','gueltig_bis','rid','status']) from jsonb_array_elements(j->'gutschriften') g)
+                 from t23_q),
+              'Format unverändert: gleiche Felder oben, je Questzeile und je Gutschrift (Client qsSync/qsBook/qsCur/qsHTML)');
+select tap.is((select j->'aktivierung' from t23_q),'{"grund": null, "tag_woche": true}'::jsonb,'aktivierung: bestätigtes Level, kein Testmodus -> tag_woche true, grund null');
+select tap.is((select public.quest_state('c2300000-0000-0000-0000-0000000000a2')->'aktivierung'),'{"grund": "testmodus", "tag_woche": false}'::jsonb,'aktivierung: Testmodus -> tag_woche false, grund testmodus (wie quest_aktivieren: not_found)');
+select tap.as_user('a2300000-0000-0000-0000-0000000000b1');
+select tap.is((select public.quest_state('c2300000-0000-0000-0000-0000000000b2')->'aktivierung'),'{"grund": "level_unconfirmed", "tag_woche": false}'::jsonb,'aktivierung: ohne bestätigtes Level -> tag_woche false, grund level_unconfirmed');
+select tap.ok((select jsonb_array_length(j->'quests') = 0 and jsonb_array_length(j->'gutschriften') = 2 from (select public.quest_state('c2300000-0000-0000-0000-0000000000b1') j) x),'Begrenzung: B sieht nur eigene Gutschriften (2), keine von A');
+select tap.throws($$select public.quest_state('c2300000-0000-0000-0000-0000000000a1')$$,'^not_found$','Fremd: B auf den Charakter von A -> not_found');
+select tap.as_admin();
+select tap.ok((select count(*) = 300 + 2 + 9 from public.quest_rewards where character_id = 'c2300000-0000-0000-0000-0000000000a1'),'Begrenzung: die Datenbank behält alle Gutschriften (nur die Antwort ist begrenzt)');
+-- 23f2 (rw-qa). Rand des Fensters im Verhalten (nicht nur im Funktionstext): Frist vor 14 Tagen minus 1 min endete -> geliefert, vor 14 Tagen plus 1 min -> nicht.
+insert into public.character_quests(character_id,quest_key,inst_key,version,periode_datum,stufe,menge_soll,start_stand)
+select 'c2300000-0000-0000-0000-0000000000a1', 'tg:t23_a', i, 1, public.quest_inst_datum(i), (select s from t23_st), '{"kills":1}', '{"kills":0}' from unnest(array['d:2024-01-01','d:2024-01-02']) i;
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,status,angelegt_am,gueltig_bis) values
+ ('c2300000-0000-0000-0000-0000000000a1','tg:t23_a','d:2024-01-01','{"xp":1}','im_spielstand',now() - interval '40 days',now() - interval '14 days' + interval '1 minute'),
+ ('c2300000-0000-0000-0000-0000000000a1','tg:t23_a','d:2024-01-02','{"xp":1}','im_spielstand',now() - interval '40 days',now() - interval '14 days' - interval '1 minute');
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.ok((select count(*) filter (where g->>'rid' = 'tg:t23_a|d:2024-01-01' and g->>'status' = 'endgueltig') = 1 and count(*) filter (where g->>'rid' = 'tg:t23_a|d:2024-01-02') = 0
+                 from jsonb_array_elements(public.quest_state('c2300000-0000-0000-0000-0000000000a1')->'gutschriften') g),
+              'Begrenzung (Rand): Frist endete vor 14 Tagen minus 1 min -> geliefert (endgueltig), vor 14 Tagen plus 1 min -> nicht geliefert');
+-- 23f3 (rw-qa). Nur Zeilen, deren Status sich ändert: erneutes Speichern mit derselben rid-Liste schreibt keine Gutschrift neu (keine toten Zeilen, kein Wächteraufruf)
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.2|einmalig","st:t23.3|einmalig"]}')$$,'Unverändert: Ausgangsspeichern');
+select tap.as_admin();
+create temp table t23_xmin as select quest_key, xmin::text x from public.quest_rewards where character_id = 'c2300000-0000-0000-0000-0000000000a1' and quest_key ~ '^st:t23\.[1-4]$';
+select tap.as_user('a2300000-0000-0000-0000-0000000000a1');
+select tap.lives($$select t23.speichern('c2300000-0000-0000-0000-0000000000a1','{"lv":5,"qrid":["st:t23.2|einmalig","st:t23.3|einmalig"]}')$$,'Unverändert: gleiches Speichern noch einmal');
+select tap.as_admin();
+select tap.ok((select count(*) = 4 and bool_and(r.xmin::text = x.x) from t23_xmin x join public.quest_rewards r on r.character_id = 'c2300000-0000-0000-0000-0000000000a1' and r.quest_key = x.quest_key),
+              'Unverändert: laufende Gutschriften ohne Statuswechsel werden nicht neu geschrieben (xmin gleich)');
+
+-- 23g. Struktur: Abgleich nach den bestätigten Werten und VOR dem Fristblock, außerhalb des Testmodus-Zweigs, Abstand 1 s, Eigentum, Sperrfolge
+select tap.ok((select position('if coalesce(p_data->>''test'', '''') <> ''true'' then' in prosrc) > 0
+                  and position('insert into public.quest_audit' in prosrc) < position('ql := public.quest_qrid(p_data)' in prosrc)
+                  and position('ql := public.quest_qrid(p_data)' in prosrc) < position('update public.quest_rewards g set status = case when g.rid in (select unnest(ql))' in prosrc)
+                  and position('update public.quest_rewards g set status = case when g.rid in (select unnest(ql))' in prosrc) < position('update public.quest_rewards g set status = case g.status when ''im_spielstand'' then ''endgueltig''' in prosrc)
+                  and position('g.gueltig_bis > clock_timestamp() + interval ''1 second''' in prosrc) > 0
+                  and position('c.account_id = uid' in substr(prosrc, position('ql := public.quest_qrid(p_data)' in prosrc))) > 0
+                  and position('now()' in prosrc) = 0 and position('pg_advisory' in prosrc) = 0
+                 from pg_proc where oid = 'public.quest_nach_speichern(uuid,jsonb)'::regprocedure),
+              'quest_nach_speichern: character_confirmed -> Protokoll -> Abgleich (quest_qrid, Frist mit 1 s Abstand, Eigentum) -> Fristblock; keine Beratungssperre, kein now()');
+select tap.ok((select position('g.gueltig_bis > t - interval ''14 days''' in prosrc) > 0 and position('q.inst_key in (''d:'' || to_char(dt, ''YYYY-MM-DD''), ''w:'' || to_char(dw, ''YYYY-MM-DD''))' in prosrc) > 0
+                  and position('for update' in prosrc) = 0 and position('pg_advisory' in prosrc) = 0
+                 from pg_proc where oid = 'public.quest_state(uuid)'::regprocedure),
+              'quest_state: Begrenzung im Funktionstext, weiterhin keine schreibende Sperre');
+select tap.is((select proargnames from pg_proc where oid = 'public.quest_state(uuid)'::regprocedure),'{p_character}'::text[],'quest_state: weiterhin nur der Charakter als Parameter');
+-- Kaskade: Charakter/Konto löschen entfernt die Daten des Abschnitts
+delete from auth.users where id in ('a2300000-0000-0000-0000-0000000000a1','a2300000-0000-0000-0000-0000000000b1');
+select tap.is((select count(*) from public.quest_rewards where character_id::text like 'c2300000%')+(select count(*) from public.character_quests where character_id::text like 'c2300000%'),0::bigint,
+              'Konto löschen entfernt Questzeilen und Gutschriften des Abschnitts (Kaskade)');
 
 select tap.finish();

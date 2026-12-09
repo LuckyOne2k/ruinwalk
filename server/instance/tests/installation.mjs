@@ -125,7 +125,7 @@ try {
   const after = await fp();
   ok(after !== pristine, 'Installation hat den Katalog verändert');
   ok((await cnt(`select count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r'`)) === 16 && (await cnt(`select count(*) from pg_class where relnamespace='rwi'::regnamespace and relkind='r'`)) === 18, '16 Tabellen in public (6 + 10 Quest Paket 2), 18 in rwi');
-  ok((await cnt(`select count(*) from pg_proc where pronamespace='public'::regnamespace`)) === 67 && (await cnt(`select count(*) from pg_proc where pronamespace='rwi'::regnamespace`)) >= 55, '67 Funktionen in public (19 Schema + 18 Quest Paket 2 + 5 Quest Paket 3a + 6 Quest Paket 3b + 8 Client-Wrapper + 11 Worker-/Betriebs-Wrapper), mindestens 55 in rwi');
+  ok((await cnt(`select count(*) from pg_proc where pronamespace='public'::regnamespace`)) === 68 && (await cnt(`select count(*) from pg_proc where pronamespace='rwi'::regnamespace`)) >= 55, '68 Funktionen in public (19 Schema + 18 Quest Paket 2 + 5 Quest Paket 3a + 6 Quest Paket 3b + 1 Quest Paket 3d + 8 Client-Wrapper + 11 Worker-/Betriebs-Wrapper), mindestens 55 in rwi');
   ok((await cnt(`select count(*) from pg_default_acl where defaclnamespace='public'::regnamespace`)) === 3, 'Default-ACLs in public unverändert (3 Einträge aus der Umgebung, von der Installation nicht angefasst)');
 
   // --- zweiter Installationsversuch ---

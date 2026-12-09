@@ -14,6 +14,11 @@ begin
   if to_regprocedure('public.quest_complete(uuid,text,text)') is null then
     raise exception 'Rollback Q3: Q3 ist nicht eingespielt. Nichts geändert.';
   end if;
+  -- Ist Paket 3d (Q4) eingespielt, zuerst supabase/rollback_q4_quest_abgleich.sql: Q4 setzt Q3 voraus (Abgleich der Gutschriften aus quest_complete).
+  -- Abbruch vor jeder Änderung.
+  if to_regprocedure('public.quest_qrid(jsonb)') is not null then
+    raise exception 'Rollback Q3: Q4 ist eingespielt – zuerst supabase/rollback_q4_quest_abgleich.sql. Nichts geändert.';
+  end if;
 end $pruef$;
 alter table public.quest_defs drop constraint quest_defs_belohnung;
 drop function public.quest_complete(uuid,text,text), public.quest_aktivieren(uuid), public.quest_menge(jsonb,int), public.quest_belohnung_stufe(jsonb,int),
