@@ -4,15 +4,15 @@ titel: Reel – Kreatur der Woche #1 Waldigel (Dornen)
 kanal: instagram
 format: reel
 geplant_fuer: Mi 25.11.2026, 17:35 (Reel-Tag Mi, Serie Kreatur der Woche)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/011_reel_kreatur_waldigel.mp4
 video_url:
 vorschau_ms: 1200
 bild: marketing/grafiken/entwuerfe/011_reel_kreatur_waldigel_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-09 17:41 MEZ (16:41:02 UTC, autonom, instagram-reel:18092938778282661)
+link: https://www.instagram.com/reel/DgvB70vzJly/
 ---
 
 ## Ziel

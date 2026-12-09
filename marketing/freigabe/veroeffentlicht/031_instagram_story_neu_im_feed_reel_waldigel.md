@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Reel 011 (Kreatur der Woche #1 Waldigel)
 kanal: instagram
 format: story
 geplant_fuer: Mi 09.12.2026, direkt nach Reel 011 (Rhythmus Mi „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/031_story_neu_im_feed_reel_waldigel.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-09 17:41 MEZ (16:41:14 UTC, autonom, instagram-story:18104095559442249)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18104095559442249)
 ---
 
 ## Ziel
