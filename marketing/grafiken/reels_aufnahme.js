@@ -171,19 +171,22 @@ const SZENEN = {
     async lauf(A) {
       const ok = await A.p.evaluate(() => { const R = __RW; const id = T.place('rohling'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon - 0.00004, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.select(id); T.rand([], .5); return true; });
       if (!ok) throw new Error('kein Rohling gefunden');
-      await A.zoom(19); await A.warte(500); await A.sag('Levelaufstieg #1', 'Level 4. Noch fünf Erfahrungspunkte.');
-      await A.start(); await A.kampf(1000);
-      await A.sag(null, 'Ein Rohling. Jeder Sieg bringt Erfahrung.');
+      // Hook ab Bild 1 (10.12.2026): Wanderer groß (figs/wanderer.png) + „Ein Sieg bis zur Klassenwahl.“ (5 Wörter; Rohling xp:8 > fehlende 5), dazu sofort Schüsse
+      await A.zoom(19); await A.sag('', ''); await A.hook('/figs/wanderer.png', 'Levelaufstieg #1', 'Ein Sieg bis zur Klassenwahl.'); await A.warte(500);
+      await A.start(); await A.kampf(1500);
       const bis = Date.now() + 8000; while (Date.now() < bis && await A.p.evaluate(() => __RW.S.lv < 5)) { await A.schlag(); await A.warte(120); }
-      await A.sag(null, 'Level 5: Zeit für eine Klasse.'); await A.warte(2300);
+      await A.hook(null); await A.sag('Levelaufstieg #1', 'Level 5: Zeit für eine Klasse.'); await A.warte(2000);
       await A.p.evaluate(() => document.querySelector('#nav [data-s=char]').click()); await A.sag(null, 'Vier Grundklassen stehen zur Wahl.'); await A.warte(1300);
-      await A.p.evaluate(() => document.querySelector('[data-a=open][data-s=class]').click()); await A.warte(300);
-      await A.p.evaluate(() => { const s = document.querySelector('#sheet .body, #sheet') ; const b = [...document.querySelectorAll('[data-a=clspick]')].find(x => x.dataset.id === 'bogen'); if (b) b.scrollIntoView({ block: 'center' }); });
+      // Fenster öffnen und sofort (gleicher Auswertungsschritt) den Hinweis „… Klassenwechsel kommen später“ (index.html, openSheet class) aus dem Bild scrollen – keine Ankündigung im Reel
+      await A.p.evaluate(() => { document.querySelector('[data-a=open][data-s=class]').click();
+        const p = [...document.querySelectorAll('p')].find(x => /kommen später/.test(x.textContent)); if (!p) return;
+        let s = p.parentElement; while (s && !(s.scrollHeight > s.clientHeight && /(auto|scroll)/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+        if (s) s.scrollTop += p.getBoundingClientRect().bottom - s.getBoundingClientRect().top + 4; });
       await A.warte(1500);
-      await A.p.evaluate(() => [...document.querySelectorAll('[data-a=clspick]')].find(x => x.dataset.id === 'bogen').click()); await A.warte(500);
+      await A.p.evaluate(() => [...document.querySelectorAll('[data-a=clspick]')].find(x => x.dataset.id === 'bogen').click()); await A.sag('', ''); await A.warte(500);   // Ebene aus, damit der Knopf „Als Bogenschütze entscheiden“ frei bleibt
       await A.p.evaluate(() => { const b = document.querySelector('[data-a=clsok]'); b.scrollIntoView({ block: 'center' }); }); await A.warte(900);
       await A.p.evaluate(() => document.querySelector('[data-a=clsok]').click()); await A.warte(500);
-      await A.sag(null, 'Bogenschütze. Neue Waffe, neuer Weg.'); await A.warte(2400);
+      await A.sag('Levelaufstieg #1', 'Bogenschütze. Neue Waffe, neuer Weg.'); await A.warte(2400);
     } },
 };
 

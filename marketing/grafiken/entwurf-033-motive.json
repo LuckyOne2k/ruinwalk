@@ -1,0 +1,89 @@
+[
+ {
+  "datei": "033_lebensraum_sumpf_1.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Lebensraum · Sumpf & Wasser",
+  "titel": "Wer lebt am Wasser?",
+  "text": "Echte Kartendaten entscheiden, wo du bist. Am Wasser warten diese Kreaturen.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_frosch.png", "name": "Riesenfrosch" },
+   { "bild": "marketing/grafiken/sprites/m_blutegel.png", "name": "Blutegel" },
+   { "bild": "marketing/grafiken/sprites/m_muecken.png", "name": "Mückenschwarm" },
+   { "bild": "marketing/grafiken/sprites/m_krebs.png", "name": "Schlammkrebs" }
+  ],
+  "chips": ["💧 Sumpf & Wasser", "Wischen →"]
+ },
+ {
+  "datei": "033_lebensraum_sumpf_2.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Sumpf & Wasser · 1",
+  "titel": "Der Riesenfrosch springt davon.",
+  "text": "Er greift nie an. Kommst du ihm zu nah, ist er weg. Mit Glück bleibt Heilkraut.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_frosch.png", "name": "Riesenfrosch" },
+   { "bild": "items/kraut.png", "name": "Heilkraut" }
+  ],
+  "chips": ["💨 Scheu", "🕊️ Friedlich"]
+ },
+ {
+  "datei": "033_lebensraum_sumpf_3.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Sumpf & Wasser · 2",
+  "titel": "Der Blutegel trinkt mit.",
+  "text": "Jeder Treffer, den er landet, heilt ihn. Manchmal bleibt Schuppenhaut zurück.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_blutegel.png", "name": "Blutegel" },
+   { "bild": "items/haut.png", "name": "Schuppenhaut" }
+  ],
+  "chips": ["🩸 Aussaugen", "😡 Aggressiv"]
+ },
+ {
+  "datei": "033_lebensraum_sumpf_4.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Sumpf & Wasser · 3",
+  "titel": "Viele kleine Stiche.",
+  "text": "Der Mückenschwarm greift mit mehreren schnellen Treffern an. Mit Glück bleibt Heilkraut.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_muecken.png", "name": "Mückenschwarm" },
+   { "bild": "items/kraut.png", "name": "Heilkraut" }
+  ],
+  "chips": ["🐝 Schwarm", "😡 Aggressiv"]
+ },
+ {
+  "datei": "033_lebensraum_sumpf_5.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Sumpf & Wasser · 4",
+  "titel": "Der Schlammkrebs hält was aus.",
+  "text": "Sein Panzer schluckt einen Teil deines Schadens. Oft bleibt ein Käferpanzer.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_krebs.png", "name": "Schlammkrebs" },
+   { "bild": "items/kaefer.png", "name": "Käferpanzer" }
+  ],
+  "chips": ["🛡️ Panzer", "😡 Aggressiv"]
+ },
+ {
+  "datei": "033_lebensraum_sumpf_6.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Sumpf & Wasser · weiter draußen",
+  "titel": "Je weiter, desto gefährlicher.",
+  "text": "Selten die Sumpfhexe, ab Gebietsstufe 2 die Moorhydra, ab Stufe 4 der Sumpfsaurier.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_sumpfsaurier.png", "name": "Sumpfsaurier" },
+   { "bild": "marketing/grafiken/sprites/m_moorhydra.png", "name": "Moorhydra" },
+   { "bild": "marketing/grafiken/sprites/m_sumpfhexe.png", "name": "Sumpfhexe" }
+  ],
+  "chips": ["💜 Selten", "Elite", "Gebietsboss"]
+ }
+]
