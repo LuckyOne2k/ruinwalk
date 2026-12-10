@@ -3,8 +3,8 @@ id: 027
 titel: Einzelbild – Kreaturen: Die Sumpfhexe
 kanal: instagram
 format: post
-geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind (nicht Sonntag 06.12., Pausentag)
-status: entwurf
+geplant_fuer: 2026-12-10, 17:35 (Do, Einzelbild)
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/027_kreatur_sumpfhexe.jpg
