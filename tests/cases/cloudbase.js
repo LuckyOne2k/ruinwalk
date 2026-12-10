@@ -99,7 +99,9 @@ module.exports={
   eq(t.includes('(aktiv)'),false);eq(t.includes('Lokal'),true);eq(t.includes('Spielen'),true);
   eq(p.errors,[]);await p.context().close();},
  'Löschen eines lokalen Platzes lässt Cloud-Zwischenspeicher unberührt':async(T,eq)=>{
-  const p=await boot(T,{ruinwalk_slot:'c:'+ID,['ruinwalk_cc_'+ID]:cs(11),['ruinwalk_cm_'+ID]:META()});const before=await ours(p);
+  const p=await boot(T,{ruinwalk_slot:'c:'+ID,['ruinwalk_cc_'+ID]:cs(11),['ruinwalk_cm_'+ID]:META()});
+  // erst den ersten Sync-Takt (1 s) abwarten: er markiert die Sync-Daten ohne baseHash als dirty – sonst Wettlauf mit dem Vergleich (rw-qa 10.12.2026)
+  await p.waitForFunction(()=>__RW.SY.init);await p.waitForTimeout(100);const before=await ours(p);
   await p.evaluate(tap('chars'));await p.evaluate(tap('cdel',{slot:'1'}));await p.waitForTimeout(600);await p.evaluate(tap('cdel',{slot:'1'}));
   await p.waitForTimeout(300);const after=await ours(p);
   eq(sub(after,CLOUD),sub(before,CLOUD));eq(after.ruinwalk_v1,undefined,'der lokale Platz wurde bewusst gelöscht');eq(after.ruinwalk_slot,'c:'+ID,'aktiver Cloud-Charakter bleibt aktiv');await p.context().close();},

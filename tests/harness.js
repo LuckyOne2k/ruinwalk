@@ -9,7 +9,12 @@ exports.serve=()=>new Promise(res=>{
     if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}
     r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
   srv.listen(0,'127.0.0.1',()=>res({srv,url:'http://127.0.0.1:'+srv.address().port}));});
-exports.launch=async()=>chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox']});
+/* Netzsperre für den ganzen Browser (rw-qa 10.12.2026): Playwright-Routen gelten nur je Seite und nur, solange sie lebt. keepalive-Anfragen aus
+   pagehide/visibilitychange (syncFlush → save_character) samt CORS-Vorabanfrage (OPTIONS) und laufende Token-Erneuerungen gingen beim Schließen
+   von Testseiten sonst an die echte Supabase-Adresse. Deshalb: kein Proxy, und außer 127.0.0.1/localhost wird kein Hostname aufgelöst.
+   Abgefangene Anfragen (Attrappe, page.route) sind davon nicht betroffen. Selbsttest: tests/cases/netzsperre.js. */
+exports.NET_ARGS=['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'];
+exports.launch=async()=>chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',args:['--no-sandbox',...exports.NET_ARGS]});
 /* Neue Seite; seed = Objekt, das als Spielstand in localStorage steht (oder String für Rohdaten) */
 exports.page=async(browser,url,seed,query,pre)=>{
   const ctx=await browser.newContext({viewport:{width:390,height:800}});
