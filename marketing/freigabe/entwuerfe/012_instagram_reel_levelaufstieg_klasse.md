@@ -61,4 +61,4 @@ Kurzes Hochformat-Video aus Ruin Walk. Oben eine Tafel mit der Wanderer-Figur un
 
 ## Notizen für Pascal
 - Keine Freigabe nötig (Reel-Sperre erledigt). Ohne Musik.
-- Name „Elementarmagier“ steht so im Spiel (Klassenwahl); bitte bestätigen, falls die Klasse öffentlich nur „Magier“ heißen soll.
+- Name „Elementarmagier“ steht so im Spiel (Klassenwahl); öffentlich so freigegeben (Pascal, 10.12.2026).
