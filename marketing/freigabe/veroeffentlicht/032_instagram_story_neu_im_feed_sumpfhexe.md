@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Die Sumpfhexe (zu Beitrag 027)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-10, direkt nach 027 (Do, Rhythmus „Hinweis auf den Beitrag“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/032_story_neu_im_feed_sumpfhexe.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-10 22:21 MEZ (21:21:17 UTC, autonom, instagram-story:17949253440371666)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17949253440371666)
 ---
 
 ## Ziel

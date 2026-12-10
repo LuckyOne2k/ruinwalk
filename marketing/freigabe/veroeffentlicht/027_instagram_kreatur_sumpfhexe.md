@@ -4,13 +4,13 @@ titel: Einzelbild – Kreaturen: Die Sumpfhexe
 kanal: instagram
 format: post
 geplant_fuer: 2026-12-10, 17:35 (Do, Einzelbild)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/027_kreatur_sumpfhexe.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-10 22:21 MEZ (21:21:03 UTC, autonom, instagram:18618431869066360)
+link: https://www.instagram.com/p/DgyG0XfmKll/
 ---
 
 ## Ziel
