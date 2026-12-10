@@ -1256,42 +1256,75 @@ create function t22.zaehler(p_c uuid, p_z jsonb) returns void language sql secur
   update public.character_confirmed set zaehler = zaehler || p_z where character_id = p_c $$;
 grant execute on all functions in schema t22 to public;
 
--- 22a. Belohnungsregel (Konstanten rw-gamedesign 08.12.2026), Auflösung je Stufe, Zielmengen
-select tap.ok(public.quest_belohnung_grenzen() @> '{"tag":{"xp":[140,300,500,740,980],"kupfer":[200,400,900,1400,2000]},"woche":{"xp":[560,1200,2000,2960,3920],"kupfer":[700,1700,3600,5500,8000]},
-                "story":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},"pruefung":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},
-                "event":{"xp":[280,600,1000,1480,1960],"kupfer":[350,850,1800,2800,4200]},"neben":{"xp":[70,150,250,370,490],"kupfer":[87,212,450,700,1050]},
-                "items":{"trank":5,"rune0":2},"items_tag":{"trank":3},"items_arten":3}'
-              and (select count(*) from jsonb_object_keys(public.quest_belohnung_grenzen()->'items')) = 17
-              and (select bool_and((public.quest_belohnung_grenzen()->'items'->>k)::int = 10) from unnest(array['stock','stein','ranke','holz','kraut','eisenerz','fell','kaefer','hauer','gift','knochen','haut','geist','horn','feder']) k),
-              'Belohnungsgrenzen: xp/kupfer je Bereich und Stufe, neben = ¼ Story, trank 5 (Tag 3), rune0 2, 15 Grundmaterialien je 10');
-select tap.ok(public.quest_belohnung_ok('tag','{}') and public.quest_belohnung_ok('story','{}') and public.quest_belohnung_ok('tag','{"xp":140,"kupfer":200}')
-              and public.quest_belohnung_ok('tag','{"xp":[140,300,500,740,980],"kupfer":[200,400,900,1400,2000]}')
-              and public.quest_belohnung_ok('woche','{"xp":[560,1200,2000,2960,3920],"kupfer":[700,1700,3600,5500,8000],"items":{"trank":5,"rune0":2,"holz":10}}')
-              and public.quest_belohnung_ok('event','{"xp":[0,0,0,0,1960]}') and public.quest_belohnung_ok('pruefung','{"kupfer":[350,850,1800,2800,4200]}')
-              and public.quest_belohnung_ok('neben','{"xp":70,"kupfer":87}') and public.quest_belohnung_ok('neben','{"xp":[70,150,250,370,490],"kupfer":[87,212,450,700,1050]}')
-              and public.quest_belohnung_ok('tag','{"items":{"trank":3,"stock":10,"feder":1}}'),
+-- 22a. Belohnungsregel (Grenzen gesenkt, Pascal 10.12.2026), Auflösung je Stufe, Zielmengen
+-- Sollwerte als eigene Konstante (unabhängig von quest_belohnung_grenzen): Randwerte unten werden daraus erzeugt.
+create function t22.grenzen_soll() returns jsonb language sql immutable as $$
+  select '{"tag":     {"xp":[20,70,120,180,250],      "kupfer":[20,24,40,60,90]},
+           "woche":   {"xp":[110,380,650,970,1350],   "kupfer":[110,130,220,320,490]},
+           "story":   {"xp":[50,165,280,420,585],     "kupfer":[300,300,300,300,300]},
+           "pruefung":{"xp":[50,165,280,420,585],     "kupfer":[50,60,95,140,210]},
+           "event":   {"xp":[50,165,280,420,585],     "kupfer":[50,60,95,140,210]},
+           "neben":   {"xp":[12,41,70,105,146],       "kupfer":[12,15,23,35,52]},
+           "items":   {"trank":5,"rune0":2,"stock":12,"stein":12,"ranke":12,"holz":12,"kraut":12,"eisenerz":5,"fell":5,"kaefer":5,
+                       "hauer":5,"gift":5,"knochen":5,"haut":5,"geist":5,"horn":5,"feder":5},
+           "items_tag":{"trank":2,"rune0":1,"stock":6,"stein":6,"ranke":6,"holz":6,"kraut":6},
+           "items_arten":3}'::jsonb $$;
+select tap.is(public.quest_belohnung_grenzen(), t22.grenzen_soll(), 'Belohnungsgrenzen: genau die Tabelle von Pascal (10.12.2026), keine weiteren Schlüssel');
+select tap.ok((select bool_and((g->'neben'->'xp'->>i)::int = (g->'story'->'xp'->>i)::int / 4 and (g->'neben'->'kupfer'->>i)::int = (g->'pruefung'->'kupfer'->>i)::int / 4
+                               and (g->'story'->'kupfer'->>i)::int = 300 and g->'pruefung' = g->'event' and g->'story'->'xp' = g->'pruefung'->'xp')
+                 from (select public.quest_belohnung_grenzen() g) s, generate_series(0,4) i),
+              'Belohnungsgrenzen: neben = ¼ (abgerundet) von story-xp bzw. pruefung-kupfer, story-kupfer fest 300, pruefung = event');
+-- Randwerte: jede Grenze gilt, Grenze + 1 wird abgelehnt (alle Bereiche, xp/kupfer je Stufe und als Einzelwert, jeder Gegenstand; tag mit items_tag)
+create temp table t22_rand as
+with s as (select t22.grenzen_soll() g),
+     b as (select unnest(array['tag','woche','story','pruefung','event','neben']) bereich),
+     f as (select b.bereich, k, s.g -> b.bereich -> k lim, (select min(x::int) from jsonb_array_elements_text(s.g -> b.bereich -> k) x) lmin
+             from s, b, unnest(array['xp','kupfer']) k),
+     it as (select b.bereich, e.key, case when b.bereich = 'tag' then coalesce((s.g->'items_tag'->>e.key)::int, e.value::text::int) else e.value::text::int end lim
+              from s, b, jsonb_each(s.g->'items') e)
+select bereich || '.' || k || ' Liste an der Grenze' fall, bereich, jsonb_build_object(k, lim) p, true erwartet from f
+union all select bereich || '.' || k || '[Stufe ' || (i+1) || '] Grenze+1', bereich, jsonb_build_object(k, jsonb_set(lim, array[i::text], to_jsonb((lim->>i)::int + 1))), false from f, generate_series(0,4) i
+union all select bereich || '.' || k || ' Einzelwert = kleinste Stufe', bereich, jsonb_build_object(k, lmin), true from f
+union all select bereich || '.' || k || ' Einzelwert = kleinste Stufe + 1', bereich, jsonb_build_object(k, lmin + 1), false from f
+union all select bereich || '.items.' || key || ' = ' || lim, bereich, jsonb_build_object('items', jsonb_build_object(key, lim)), true from it
+union all select bereich || '.items.' || key || ' = ' || (lim+1), bereich, jsonb_build_object('items', jsonb_build_object(key, lim + 1)), false from it;
+select tap.is((select count(*)::int from t22_rand), 300, 'Randwerte: 300 Fälle erzeugt (6 Bereiche × (2 × 8 xp/kupfer + 17 × 2 Gegenstände))');
+select tap.is((select coalesce(string_agg(fall, '; ' order by fall), '') from t22_rand where public.quest_belohnung_ok(bereich, p) is distinct from erwartet), '',
+              'Randwerte: Grenze angenommen, Grenze + 1 abgelehnt – in allen Bereichen, je Stufe, als Einzelwert und je Gegenstand (tag: items_tag)');
+select tap.ok(public.quest_belohnung_ok('tag','{"items":{"trank":2,"ranke":6,"kraut":6}}') and not public.quest_belohnung_ok('tag','{"items":{"trank":2,"ranke":7,"kraut":6}}')
+              and not public.quest_belohnung_ok('tag','{"items":{"trank":3,"ranke":6,"kraut":6}}') and not public.quest_belohnung_ok('tag','{"items":{"rune0":2}}')
+              and public.quest_belohnung_ok('tag','{"items":{"rune0":1,"stock":6,"eisenerz":5}}') and not public.quest_belohnung_ok('tag','{"items":{"rune0":1,"stock":6,"eisenerz":6}}')
+              and public.quest_belohnung_ok('woche','{"items":{"ranke":12,"trank":5,"rune0":2}}') and public.quest_belohnung_ok('neben','{"items":{"stock":7,"holz":12}}'),
+              'Belohnungsregel items_tag: gilt im Bereich tag für jeden genannten Schlüssel (auch gemischt), sonst die items-Grenze; außerhalb von tag nie');
+select tap.ok(public.quest_belohnung_ok('tag','{}') and public.quest_belohnung_ok('story','{}') and public.quest_belohnung_ok('tag','{"xp":20,"kupfer":20}')
+              and public.quest_belohnung_ok('tag','{"xp":[20,70,120,180,250],"kupfer":[20,24,40,60,90]}')
+              and public.quest_belohnung_ok('woche','{"xp":[110,380,650,970,1350],"kupfer":[110,130,220,320,490],"items":{"trank":5,"rune0":2,"holz":12}}')
+              and public.quest_belohnung_ok('event','{"xp":[0,0,0,0,585]}') and public.quest_belohnung_ok('story','{"kupfer":300}')
+              and public.quest_belohnung_ok('neben','{"xp":12,"kupfer":12}') and public.quest_belohnung_ok('neben','{"xp":[12,41,70,105,146],"kupfer":[12,15,23,35,52]}')
+              and public.quest_belohnung_ok('tag','{"items":{"trank":2,"stock":6,"feder":5}}'),
               'Belohnungsregel: gültige Belohnungen (leer, Einzelwert, Stufenliste, Gegenstände an der Grenze) werden angenommen');
-select tap.ok(not public.quest_belohnung_ok('tag','{"xp":141}') and not public.quest_belohnung_ok('tag','{"kupfer":201}') and not public.quest_belohnung_ok('tag','{"xp":300}')
-              and not public.quest_belohnung_ok('tag','{"xp":[140,300,500,740,981]}') and not public.quest_belohnung_ok('woche','{"kupfer":[700,1700,3600,5500,8001]}')
-              and not public.quest_belohnung_ok('tag','{"xp":[140,300,500,740]}') and not public.quest_belohnung_ok('tag','{"xp":[1,2,3,4,5,6]}')
-              and not public.quest_belohnung_ok('neben','{"xp":71}') and not public.quest_belohnung_ok('neben','{"kupfer":[87,213,450,700,1050]}')
-              and not public.quest_belohnung_ok('story','{"xp":281}') and not public.quest_belohnung_ok('event','{"xp":[280,600,1000,1480,1961]}'),
-              'Belohnungsregel: Überschreitung je Bereich und Stufe abgelehnt; Einzelwert muss die Grenze der kleinsten Stufe einhalten; Stufenliste genau 5 Werte');
-select tap.ok(not public.quest_belohnung_ok('tag','{"items":{"trank":4}}') and public.quest_belohnung_ok('woche','{"items":{"trank":5}}') and not public.quest_belohnung_ok('woche','{"items":{"trank":6}}')
-              and not public.quest_belohnung_ok('story','{"items":{"rune0":3}}') and not public.quest_belohnung_ok('story','{"items":{"stock":11}}')
+select tap.ok(not public.quest_belohnung_ok('tag','{"xp":21}') and not public.quest_belohnung_ok('tag','{"kupfer":21}') and not public.quest_belohnung_ok('tag','{"xp":70}')
+              and not public.quest_belohnung_ok('tag','{"xp":[20,70,120,180,251]}') and not public.quest_belohnung_ok('woche','{"kupfer":[110,130,220,320,491]}')
+              and not public.quest_belohnung_ok('tag','{"xp":[20,70,120,180]}') and not public.quest_belohnung_ok('tag','{"xp":[1,2,3,4,5,6]}')
+              and not public.quest_belohnung_ok('neben','{"xp":13}') and not public.quest_belohnung_ok('neben','{"kupfer":[12,16,23,35,52]}')
+              and not public.quest_belohnung_ok('story','{"xp":51}') and not public.quest_belohnung_ok('story','{"kupfer":301}') and not public.quest_belohnung_ok('event','{"xp":[50,165,280,420,586]}')
+              and not public.quest_belohnung_ok('tag','{"xp":140}') and not public.quest_belohnung_ok('tag','{"xp":[140,300,500,740,980]}') and not public.quest_belohnung_ok('woche','{"kupfer":[700,1700,3600,5500,8000]}'),
+              'Belohnungsregel: Überschreitung je Bereich und Stufe abgelehnt (auch die alten Grenzen); Einzelwert muss die Grenze der kleinsten Stufe einhalten; Stufenliste genau 5 Werte');
+select tap.ok(not public.quest_belohnung_ok('tag','{"items":{"trank":3}}') and public.quest_belohnung_ok('woche','{"items":{"trank":5}}') and not public.quest_belohnung_ok('woche','{"items":{"trank":6}}')
+              and not public.quest_belohnung_ok('story','{"items":{"rune0":3}}') and not public.quest_belohnung_ok('story','{"items":{"stock":13}}') and not public.quest_belohnung_ok('story','{"items":{"eisenerz":6}}')
               and not public.quest_belohnung_ok('story','{"items":{"stock":1,"stein":1,"holz":1,"feder":1}}') and not public.quest_belohnung_ok('story','{"items":{"rune1":1}}')
               and not public.quest_belohnung_ok('story','{"items":{"trank":0}}') and not public.quest_belohnung_ok('story','{"items":{"trank":1.5}}') and not public.quest_belohnung_ok('story','{"items":[1]}')
               and not public.quest_belohnung_ok('story','{"items":{"drachenschuppe":1}}') and not public.quest_belohnung_ok('story','{"items":{"axt|schwer|x":1}}'),
-              'Belohnungsregel: Gegenstände nur aus der Liste, mit Höchstmenge (trank Tag 3 / sonst 5, rune0 2, Material 10), höchstens 3 Arten');
-select tap.ok(not public.quest_belohnung_ok('tag','{"gold":1}') and not public.quest_belohnung_ok('tag','{"xp":"100"}') and not public.quest_belohnung_ok('tag','{"xp":-1}')
-              and not public.quest_belohnung_ok('tag','{"xp":1.5}') and not public.quest_belohnung_ok('tag','{"xp":10.0}') and public.quest_belohnung_ok('tag','{"xp":1e2}') and not public.quest_belohnung_ok('tag','{"xp":null}')
+              'Belohnungsregel: Gegenstände nur aus der Liste, mit Höchstmenge (trank Tag 2 / sonst 5, rune0 2, Grundmaterial 12, Beute 5), höchstens 3 Arten');
+select tap.ok(not public.quest_belohnung_ok('tag','{"gold":1}') and not public.quest_belohnung_ok('tag','{"xp":"10"}') and not public.quest_belohnung_ok('tag','{"xp":-1}')
+              and not public.quest_belohnung_ok('tag','{"xp":1.5}') and not public.quest_belohnung_ok('tag','{"xp":10.0}') and public.quest_belohnung_ok('woche','{"xp":1e2}') and not public.quest_belohnung_ok('tag','{"xp":null}')
               and not public.quest_belohnung_ok('tag','{"xp":[1,2,"x",4,5]}') and not public.quest_belohnung_ok('tag','[]') and not public.quest_belohnung_ok(null,'{}')
               and not public.quest_belohnung_ok('items','{}') and not public.quest_belohnung_ok('tag',null) and not public.quest_belohnung_ok('tag','{"xp":{"a":1}}'),
               'Belohnungsregel: andere Schlüssel, Text, negativ, Kommazahl (auch 10.0), null, falsche Form und unbekannter Bereich abgelehnt (ohne Fehler); 1e2 ist in jsonb die ganze Zahl 100');
 select tap.ok(not public.quest_belohnung_ok('items_tag','{"xp":999999}') and not public.quest_belohnung_ok('items_arten','{"kupfer":5}') and not public.quest_belohnung_ok('items_tag','{}')
               and not public.quest_belohnung_ok('items','{"xp":1}') and not public.quest_belohnung_ok('gilde','{"xp":1}') and not public.quest_belohnung_ok('TAG','{}'),
               'Belohnungsregel: nur Questbereiche (tag, woche, story, pruefung, event, neben); interne Grenzschlüssel (items, items_tag, items_arten) und andere Werte abgelehnt');
-select tap.throws($$insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('tg:t22_zu_viel',1,'tag','[{"typ":"kills","basis":1}]','{"xp":[140,300,500,740,981]}')$$,
+select tap.throws($$insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('tg:t22_zu_viel',1,'tag','[{"typ":"kills","basis":1}]','{"xp":[20,70,120,180,251]}')$$,
                   'quest_defs_belohnung','Tabellenregel: Katalogzeile mit zu hoher Belohnung (Stufe 5) wird abgelehnt');
 select tap.throws($$insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values ('nb:t22_zu_viel',1,'neben','[{"typ":"kills","basis":1}]','{"items":{"rune1":1}}')$$,
                   'quest_defs_belohnung','Tabellenregel: nicht erlaubter Gegenstand wird abgelehnt');
@@ -1303,9 +1336,9 @@ select tap.is(public.quest_menge('[{"typ":"kills","basis":5},{"typ":"kills","bas
 
 -- Testvorlagen, aktuelle Rotation, Konten und Charaktere
 insert into public.quest_defs(quest_key,version,bereich,ziele,belohnung) values
- ('tg:t22_a',1,'tag','[{"typ":"kills","basis":5,"faktor":[1,2,3,4,5]}]','{"xp":[100,200,300,400,500],"kupfer":150,"items":{"trank":2}}'),
- ('tg:t22_b',1,'tag','[{"typ":"col.stock","basis":10}]','{"xp":50}'),
- ('wo:t22_w',1,'woche','[{"typ":"walk","basis":1000,"faktor":[1,1.5,2,2.5,3]},{"typ":"kt.boss","basis":1}]','{"kupfer":[500,1000,2000,3000,4000]}');
+ ('tg:t22_a',1,'tag','[{"typ":"kills","basis":5,"faktor":[1,2,3,4,5]}]','{"xp":[20,70,120,180,250],"kupfer":20,"items":{"trank":2}}'),
+ ('tg:t22_b',1,'tag','[{"typ":"col.stock","basis":10}]','{"xp":20}'),
+ ('wo:t22_w',1,'woche','[{"typ":"walk","basis":1000,"faktor":[1,1.5,2,2.5,3]},{"typ":"kt.boss","basis":1}]','{"kupfer":[110,130,220,320,490]}');
 select t22.rotation_setzen('tag', '{tg:t22_a,tg:t22_b}', '{1,1}');
 select t22.rotation_setzen('woche', '{wo:t22_w}', '{1}');
 insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
@@ -1380,9 +1413,9 @@ select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000
 select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"kills":110}');
 select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
 create temp table t22_c1 as select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a',t22.inst('tag')) j;
-select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->>'rid' = 'tg:t22_a|' || t22.inst('tag') and j->'belohnung' = '{"xp":200,"kupfer":150,"items":{"trank":2}}'::jsonb
+select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->>'rid' = 'tg:t22_a|' || t22.inst('tag') and j->'belohnung' = '{"xp":70,"kupfer":20,"items":{"trank":2}}'::jsonb
                   and j->>'status' = 'offen' and (j->>'gueltig_bis')::timestamptz between now() + interval '13 days' and clock_timestamp() + interval '14 days' from t22_c1),
-              'Abschluss am Ziel: abgeschlossen, Gutschrift aus dem Katalog für Stufe 2 (xp 200 statt 100/500), offen, 14 Tage gültig');
+              'Abschluss am Ziel: abgeschlossen, Gutschrift aus dem Katalog für Stufe 2 (xp 70 statt 20/250), offen, 14 Tage gültig');
 select tap.is((select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a',t22.inst('tag'))),(select j from t22_c1),'Doppelter Abschluss: zweiter Aufruf liefert dieselbe Gutschrift (idempotent)');
 select tap.ok((select count(*) = 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a')
               and (select status = 'abgeschlossen' and abgeschlossen_am is not null from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and quest_key='tg:t22_a'),
@@ -1401,7 +1434,7 @@ select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
 select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_w','%s')$$, t22.inst('woche')),'^quest_not_ready$','Woche: ein Ziel erreicht (walk), das zweite nicht (kt.boss) -> abgelehnt');
 select tap.as_admin(); select t22.zaehler('c2200000-0000-0000-0000-0000000000a1','{"kt.boss":3}');
 select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
-select tap.is((select j->'belohnung' from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_w',t22.inst('woche')) j) x),'{"kupfer":1000}'::jsonb,'Woche: beide Ziele erreicht -> Gutschrift kupfer[Stufe 2] = 1000');
+select tap.is((select j->'belohnung' from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','wo:t22_w',t22.inst('woche')) j) x),'{"kupfer":130}'::jsonb,'Woche: beide Ziele erreicht -> Gutschrift kupfer[Stufe 2] = 130');
 -- Fremd, unbekannt, gesperrt, Testmodus, falscher Bereich: not_found
 select tap.throws(format($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_x','%s')$$, t22.inst('tag')),'^not_found$','quest_complete: nicht aktivierte Quest -> not_found');
 select tap.throws($$select public.quest_complete('c2200000-0000-0000-0000-0000000000a1',null,null)$$,'^not_found$','quest_complete: ohne Quest -> not_found');
@@ -1433,7 +1466,7 @@ insert into public.character_quests(character_id,quest_key,inst_key,version,peri
  ('c2200000-0000-0000-0000-0000000000a1','wo:t22_w','w:2026-01-05',1,'2026-01-05',3,'{"walk":1}','{"walk":0}'),
  ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06',1,'2026-01-06',3,'{"kills":1}','{"kills":0}');
 update public.character_quests set status='abgeschlossen', abgeschlossen_am='2026-01-06 12:00+01' where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-06';
-insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,angelegt_am,gueltig_bis) values ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06','{"xp":300}','2026-01-06 12:00+01','2026-01-20 12:00+01');
+insert into public.quest_rewards(character_id,quest_key,inst_key,belohnung,angelegt_am,gueltig_bis) values ('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06','{"xp":120}','2026-01-06 12:00+01','2026-01-20 12:00+01');
 select tap.as_user('a2200000-0000-0000-0000-0000000000a1');
 select tap.is((select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-05')),'{"quest_status":"verfallen","rid":"tg:t22_a|d:2026-01-05"}'::jsonb,
               'Periode abgelaufen: Abschluss trotz erreichtem Ziel abgelehnt (quest_status verfallen)');
@@ -1441,7 +1474,7 @@ select tap.ok((select status = 'verfallen' and abgeschlossen_am is null from pub
               and not exists (select 1 from public.quest_rewards where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-05'),'Periode abgelaufen: Zeile verfallen, keine Gutschrift');
 select tap.ok((select bool_and(status = 'verfallen') from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key in ('d:2026-01-05','w:2026-01-05')),
               'Verfall: quest_complete setzt alle abgelaufenen Tages-/Wochenzeilen des Charakters auf verfallen');
-select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->'belohnung' = '{"xp":300}'::jsonb and j->>'status' = 'offen'
+select tap.ok((select j->>'quest_status' = 'abgeschlossen' and j->'belohnung' = '{"xp":120}'::jsonb and j->>'status' = 'offen'
                  from (select public.quest_complete('c2200000-0000-0000-0000-0000000000a1','tg:t22_a','d:2026-01-06') j) x)
               and (select status from public.character_quests where character_id='c2200000-0000-0000-0000-0000000000a1' and inst_key='d:2026-01-06') = 'abgeschlossen',
               'Abgeschlossene Zeile einer abgelaufenen Periode: bleibt abgeschlossen (kein Verfall), wiederholter Aufruf liefert die Gutschrift');

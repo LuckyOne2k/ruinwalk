@@ -6,11 +6,11 @@ module.exports=function fake(){
   const st={users:[],tokens:{},refresh:{},chars:[],calls:[],mails:[],n:0,offline:false,failCreate:0,failList:false,failGet:false,saveFail:null,dropResponse:false,saves:[],moves:[],tamper:null,afterList:null,keyOk:true};
   const uid=()=>'00000000-0000-4000-8000-'+String(++st.n).padStart(12,'0');
   /* Quests (Paket 2/3a/3b, nachgebildet nach supabase/schema.sql: quest_state, quest_aktivieren, quest_complete, quest_nach_speichern).
-     Katalog und Rotation sind TESTWERTE der Attrappe (keine Spielinhalte). Serverzeit: qday 12:00 UTC + qoff (ms). */
+     Katalog und Rotation sind TESTWERTE der Attrappe (keine Spielinhalte), genau an den Servergrenzen vom 10.12.2026 (quest_belohnung_grenzen). Serverzeit: qday 12:00 UTC + qoff (ms). */
   st.qdefs=[
-    {quest_key:'tg:jagd',version:1,bereich:'tag',ziele:[{typ:'kills',basis:5,faktor:[1,1,1.5,2,2],text:'Monster besiegen'}],belohnung:{xp:[100,200,400,600,900],kupfer:[150,300,800,1200,1800]},texte:{titel:'Jagdtag',text:'Besiege ein paar Monster.'}},
-    {quest_key:'tg:holz',version:1,bereich:'tag',ziele:[{typ:'col.holz',basis:4}],belohnung:{kupfer:120,items:{trank:2}},texte:{titel:'Holz fürs Lager'}},
-    {quest_key:'wo:wanderung',version:1,bereich:'woche',ziele:[{typ:'walk',basis:3000},{typ:'kt.elite',basis:2}],belohnung:{xp:[500,1000,1800,2500,3500],kupfer:[600,1500,3000,5000,7000],items:{rune0:1}},texte:{titel:'Lange Wanderung'}}];
+    {quest_key:'tg:jagd',version:1,bereich:'tag',ziele:[{typ:'kills',basis:5,faktor:[1,1,1.5,2,2],text:'Monster besiegen'}],belohnung:{xp:[20,70,120,180,250],kupfer:[20,24,40,60,90]},texte:{titel:'Jagdtag',text:'Besiege ein paar Monster.'}},
+    {quest_key:'tg:holz',version:1,bereich:'tag',ziele:[{typ:'col.holz',basis:4}],belohnung:{kupfer:20,items:{trank:2}},texte:{titel:'Holz fürs Lager'}},
+    {quest_key:'wo:wanderung',version:1,bereich:'woche',ziele:[{typ:'walk',basis:3000},{typ:'kt.elite',basis:2}],belohnung:{xp:[110,380,650,970,1350],kupfer:[110,130,220,320,490],items:{rune0:1}},texte:{titel:'Lange Wanderung'}}];
   st.rot={tag:[{quest_key:'tg:jagd',version:1},{quest_key:'tg:holz',version:1}],woche:[{quest_key:'wo:wanderung',version:1}]};
   st.qday='2026-12-08';st.qweek='2026-12-07';st.qoff=0;st.q={};st.abgleich=true;st.qMissing=false;st.qFail=null;
   const QK=['kills','kt.normal','kt.rare','kt.elite','kt.boss','kt.area','walk'];

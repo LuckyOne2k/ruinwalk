@@ -34,7 +34,7 @@ Alles Spielrelevante kommt vom Server: Stufe, Zielmenge, Startstand, Fortschritt
 5. **Periodenwechsel:** Die Perioden ergeben sich aus der Zeit **vor** den Sperren (dafür wird die Rotation gesichert). Angelegt wird nur, solange die Periode nach den Sperren (`clock_timestamp()`) noch läuft. Im Grenzfall um 09:00 legt der Aufruf nichts an (`neu = 0`), der nächste Aufruf schon.
 6. **Abgelaufene Quest:** `quest_complete` liefert `{"quest_status":"verfallen"}` **ohne Fehler**, damit der Verfall gespeichert bleibt. „Ziel nicht erreicht“ ist dagegen ein Fehler (`quest_not_ready`); der Verfall anderer Zeilen wird dabei mit zurückgerollt und beim nächsten gelingenden Aufruf nachgeholt.
 
-### Grenzen (rw-gamedesign, Stufe 1–5)
+### Grenzen (rw-gamedesign, Stufe 1–5) – überholt, gültig ist der Nachtrag „Grenzen gesenkt (Pascal 10.12.2026)“ am Ende
 | Bereich | xp | kupfer |
 |---|---|---|
 | Tag | 140 / 300 / 500 / 740 / 980 | 200 / 400 / 900 / 1400 / 2000 |
@@ -189,3 +189,65 @@ Geprüft und in Ordnung: RLS unverändert (Clients lesen nur eigene Zeilen, kein
 - Echtes Supabase: `auth.uid()`, PostgREST (`/rpc/quest_aktivieren`, `/rpc/quest_complete` als POST), Standardrechte, Advisors.
 - Laufzeit unter echter Last und Netzlatenz.
 - Der Client (`index.html`) ist unverändert und ruft die neuen RPCs noch nicht auf. `npm test` lief gegen die Attrappe, die die RPCs nicht nachbildet.
+
+## Nachtrag: Grenzen gesenkt (Pascal 10.12.2026)
+**Entscheidung Pascal 10.12.2026:** Die Obergrenzen für Quest-Belohnungen werden gesenkt. Q3 war noch nirgends eingespielt (weder Dev noch live). Deshalb wurde Q3 direkt geändert und keine neue Migration angelegt. Geändert ist nur der Inhalt von `quest_belohnung_grenzen` (in `migration_q3_quest_abschluss.sql` und `schema.sql` gleich). `quest_belohnung_ok` bleibt unverändert, siehe unten.
+
+**Alt (rw-gamedesign 08.12.2026), Stufe 1–5:**
+| Bereich | xp | kupfer |
+|---|---|---|
+| Tag | 140 / 300 / 500 / 740 / 980 | 200 / 400 / 900 / 1400 / 2000 |
+| Woche | 560 / 1200 / 2000 / 2960 / 3920 | 700 / 1700 / 3600 / 5500 / 8000 |
+| Story, Prüfung, Event | 280 / 600 / 1000 / 1480 / 1960 | 350 / 850 / 1800 / 2800 / 4200 |
+| Neben | 70 / 150 / 250 / 370 / 490 | 87 / 212 / 450 / 700 / 1050 |
+
+Gegenstände alt: `trank` ≤ 5 (Tag ≤ 3), `rune0` ≤ 2, alle 15 Materialien je ≤ 10; höchstens 3 Arten.
+
+**Neu (Pascal 10.12.2026), Stufe 1–5:**
+| Bereich | xp | kupfer |
+|---|---|---|
+| Tag | 20 / 70 / 120 / 180 / 250 | 20 / 24 / 40 / 60 / 90 |
+| Woche | 110 / 380 / 650 / 970 / 1350 | 110 / 130 / 220 / 320 / 490 |
+| Story | 50 / 165 / 280 / 420 / 585 | 300 / 300 / 300 / 300 / 300 |
+| Prüfung, Event | 50 / 165 / 280 / 420 / 585 | 50 / 60 / 95 / 140 / 210 |
+| Neben (¼ von Story-xp bzw. Prüfung-kupfer, abgerundet) | 12 / 41 / 70 / 105 / 146 | 12 / 15 / 23 / 35 / 52 |
+
+| Gegenstand | Grenze | im Bereich Tag (`items_tag`) |
+|---|---|---|
+| `trank` | 5 | 2 |
+| `rune0` | 2 | 1 |
+| `stock`, `stein`, `ranke`, `holz`, `kraut` | je 12 | je 6 |
+| `eisenerz`, `fell`, `kaefer`, `hauer`, `gift`, `knochen`, `haut`, `geist`, `horn`, `feder` | je 5 | je 5 (kein eigener Tag-Wert) |
+
+Höchstens 3 Arten je Belohnung (unverändert).
+
+**Höchstwert pro Woche** (Stufe 5, je Periode 3 Tages- und 3 Wochenquests, 7 Tage): **9.300 xp und 3.360 kupfer** (21 × 250 + 3 × 1350 bzw. 21 × 90 + 3 × 490) statt bisher **32.340 xp und 66.000 kupfer** (21 × 980 + 3 × 3920 bzw. 21 × 2000 + 3 × 8000). Je Tag aus Tagesquests höchstens 750 xp und 270 kupfer (bisher 2.940 und 6.000). Die Angaben in §7 („mittel – Questfortschritt ohne Spielen“) gelten damit mit diesen kleineren Zahlen.
+
+**`items_tag` mit mehreren Schlüsseln (geprüft, keine Codeänderung):** `quest_belohnung_ok` bestimmt die Grenze je Gegenstand mit `coalesce(case when p_bereich = 'tag' then items_tag[Schlüssel] end, items[Schlüssel])`. Das wirkt für jeden Schlüssel einzeln: Im Bereich `tag` gilt der `items_tag`-Wert, fehlt der Schlüssel dort (z. B. `eisenerz`), die `items`-Grenze; in allen anderen Bereichen gilt nie `items_tag`. Die Regel war nie auf `trank` beschränkt, nur die Tabelle enthielt bisher nur `trank`. Eine Änderung war nicht nötig.
+
+**Tests (lokal, temporäres Postgres):**
+| Suite | Ergebnis |
+|---|---|
+| `bash supabase/tests/run.sh` PG16 und PG17, beide Modi | **703/703** je Modus und Version |
+| `quest-sperren.mjs` (PG17) | 3 Läufe, je **111/111** |
+| `run-all-db.sh` PG16 | **alle 34 Suiten grün** („ALLES BESTANDEN“), u. a. `installation` 273/273 (Manifest), `quest-sperren` 111/111, `supabase-schema` 703 |
+| `npm test` (Browser, Attrappe) | **258/258** |
+| Katalog v1 (`quest_katalog_v1.sql`, Prüfskript + Ende-zu-Ende) PG16 und PG17 | `quest_belohnung_ok` false: **0 von 24**; Ende-zu-Ende 30/30 abgelehnt ohne Fortschritt, 30/30 Gutschrift = Katalog der Stufe; Negativproben xp 21 (Tag) und trank 3 (Tag) von der Tabellenregel abgelehnt |
+
+Angepasst in `supabase/tests/10_tests.sql`, Abschnitt 22a: genaue Gleichheit mit der Tabelle oben (unabhängige Sollkonstante `t22.grenzen_soll()`), Ableitungen (neben = ¼, story-kupfer 300, Prüfung = Event), **300 erzeugte Randfälle** (6 Bereiche × xp/kupfer je Stufe, Liste an der Grenze, Einzelwert = kleinste Stufe und +1; 17 Gegenstände × 6 Bereiche, Grenze und +1; im Bereich Tag mit `items_tag`), gemischte `items_tag`-Fälle, alte Grenzen jetzt abgelehnt. Testvorlagen in 22a–22d auf gültige Werte gesenkt (Gutschrift Stufe 2: xp 70, kupfer 20; Woche kupfer 130). `quest-sperren.mjs` brauchte keine Änderung (Werte liegen unter den neuen Grenzen). `tests/fake_supabase.js` enthält keine Grenzen und blieb unverändert.
+
+**Mutationsproben** (SQL-Suite Modus „neu“, PG17; danach wiederhergestellt, Dateien byte-gleich):
+| Probe | rot |
+|---|---|
+| G1 eine Grenze + 1 (Tag xp Stufe 1: 21) | 3 |
+| G2 `items_tag` ohne `ranke` | 3 |
+| G3 story-kupfer abgeleitet (50/60/95/140/210) statt 300 | 4 |
+| G4 Code: `items_tag` in allen Bereichen | 4 |
+| G5 Code: `items_tag` ignoriert | 3 |
+| G6 Woche kupfer Stufe 5 + 1 (491) | 3 |
+| G1 nur in der Migration (schema.sql unverändert) | quest-sperren: 6 (QS-20 und QS-22, beide Modi) |
+
+**Dev-Installation:** `install_dev.sql` neu gebaut, SHA-256 `ac561b4d0e171e405ca77b7ff9801eb1cc65471161c19fbce85543f5884eadd8` (3011 Zeilen, zweimal identisch). Manifest in `supabase/dev/rollback_dev.sql` mit `rollback-manifest.mjs` neu erzeugt; geändert ist nur der Fingerabdruck von `quest_belohnung_grenzen()`. Nicht eingespielt, nicht committet.
+
+**Nicht geprüft / offen:** nichts gegen echtes Supabase. Die Attrappe in `tests/fake_supabase.js` hat einen Testkatalog mit Belohnungen über den neuen Grenzen (z. B. `tg:jagd` xp bis 900). Die Attrappe prüft keine Grenzen, deshalb bleiben die Clienttests grün. Der Katalog bildet aber keinen Stand ab, den der Server annehmen würde. Die Clientgrenze `QR_LIM` in `index.html` (xp 5000, kupfer 10000, je Gegenstand 20) ist weiter als die Servergrenzen. Das ist unschädlich, weil der Server entscheidet.
+*Überholt (rw-qa, 10.12.2026):* Attrappe und `QR_LIM` wurden in derselben Runde nachgezogen (`docs/QUEST_PAKET3C_BERICHT.md` §11: Attrappenkatalog innerhalb der Grenzen, `QR_LIM` xp 1.350 / kupfer 490 / je Gegenstand 12). Die Angaben oben „`tests/fake_supabase.js` … blieb unverändert“ und `npm test` 258/258 beziehen sich auf den Stand vor diesem Nachzug.

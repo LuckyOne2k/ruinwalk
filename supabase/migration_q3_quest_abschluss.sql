@@ -41,19 +41,21 @@ end $pruef$;
 --  * Fremde, unbekannte, gesperrte (Platz 3 ohne Berechtigung) und Testmodus-Charaktere (character_data.test = true): not_found (verrät nichts).
 --  * Belohnungsregel (Tabellenregel quest_defs_belohnung, gilt für jeden Schreibweg): nur xp, kupfer, items. xp/kupfer = ganze Zahl (gilt für jede Stufe,
 --    muss also die Grenze der kleinsten Stufe einhalten) oder genau 5 ganze Zahlen (je Gebietsstufe 1–5, je eigene Grenze). items: höchstens 3 Arten
---    aus einer festen Liste mit Höchstmenge. Grenzen (rw-gamedesign, 08.12.2026) als Code in quest_belohnung_grenzen (nur per Migration änderbar).
+--    aus einer festen Liste mit Höchstmenge. Grenzen (rw-gamedesign 08.12.2026, gesenkt Pascal 10.12.2026) als Code in quest_belohnung_grenzen (nur per Migration änderbar).
 ------------------------------------------------------------------------------------------------
--- Obergrenzen je Bereich und Gebietsstufe 1–5 (xp, kupfer) und je Gegenstand (Tag: trank höchstens 3). neben = ¼ der Story-Werte (abgerundet).
+-- Obergrenzen je Bereich und Gebietsstufe 1–5 (xp, kupfer) und je Gegenstand (Pascal 10.12.2026, gesenkt). items_tag gilt nur im Bereich tag und
+-- ersetzt dort je Schlüssel die items-Grenze (fehlender Schlüssel: items-Grenze). story-kupfer fest 300 je Stufe; neben = ¼ von xp story bzw.
+-- kupfer pruefung/event (abgerundet).
 create or replace function public.quest_belohnung_grenzen() returns jsonb language sql immutable set search_path = public, pg_temp as $$
-  select '{"tag":     {"xp":[140,300,500,740,980],     "kupfer":[200,400,900,1400,2000]},
-           "woche":   {"xp":[560,1200,2000,2960,3920], "kupfer":[700,1700,3600,5500,8000]},
-           "story":   {"xp":[280,600,1000,1480,1960],  "kupfer":[350,850,1800,2800,4200]},
-           "pruefung":{"xp":[280,600,1000,1480,1960],  "kupfer":[350,850,1800,2800,4200]},
-           "event":   {"xp":[280,600,1000,1480,1960],  "kupfer":[350,850,1800,2800,4200]},
-           "neben":   {"xp":[70,150,250,370,490],      "kupfer":[87,212,450,700,1050]},
-           "items":   {"trank":5,"rune0":2,"stock":10,"stein":10,"ranke":10,"holz":10,"kraut":10,"eisenerz":10,"fell":10,"kaefer":10,
-                       "hauer":10,"gift":10,"knochen":10,"haut":10,"geist":10,"horn":10,"feder":10},
-           "items_tag":{"trank":3},
+  select '{"tag":     {"xp":[20,70,120,180,250],     "kupfer":[20,24,40,60,90]},
+           "woche":   {"xp":[110,380,650,970,1350],  "kupfer":[110,130,220,320,490]},
+           "story":   {"xp":[50,165,280,420,585],    "kupfer":[300,300,300,300,300]},
+           "pruefung":{"xp":[50,165,280,420,585],    "kupfer":[50,60,95,140,210]},
+           "event":   {"xp":[50,165,280,420,585],    "kupfer":[50,60,95,140,210]},
+           "neben":   {"xp":[12,41,70,105,146],      "kupfer":[12,15,23,35,52]},
+           "items":   {"trank":5,"rune0":2,"stock":12,"stein":12,"ranke":12,"holz":12,"kraut":12,"eisenerz":5,"fell":5,"kaefer":5,
+                       "hauer":5,"gift":5,"knochen":5,"haut":5,"geist":5,"horn":5,"feder":5},
+           "items_tag":{"trank":2,"rune0":1,"stock":6,"stein":6,"ranke":6,"holz":6,"kraut":6},
            "items_arten":3}'::jsonb;
 $$;
 -- Belohnungsregel für quest_defs.belohnung (rein, wirft nie). Leeres Objekt = keine Belohnung (erlaubt).

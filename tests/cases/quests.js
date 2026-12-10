@@ -90,24 +90,24 @@ module.exports={
   // Clientwerte zählen nicht: lokal 999 Siege, bestätigt 3 (Startstand 3) → 0/5, kein Abschluss
   await p.evaluate(()=>{__RW.S.stats.kills=999;__RW.S.stats.col.holz=50;});
   const t=await sheet(p);
-  eq([t.includes('Jagdtag'),t.includes('Monster besiegen 0/5'),t.includes('Holz fürs Lager'),t.includes('Holz sammeln 0/4'),t.includes('Lange Wanderung'),t.includes('Abschließen'),t.includes('Belohnung: 200 XP')],[true,true,true,true,true,false,true]);
+  eq([t.includes('Jagdtag'),t.includes('Monster besiegen 0/5'),t.includes('Holz fürs Lager'),t.includes('Holz sammeln 0/4'),t.includes('Lange Wanderung'),t.includes('Abschließen'),t.includes('Belohnung: 70 XP')],[true,true,true,true,true,false,true]);
   eq(await p.evaluate(()=>document.querySelector('#qb').style.display),'none','kein Abzeichen ohne Serverbestätigung');
   eq(p.errors,[]);await p.context().close();},
  'Abschluss: Belohnung exakt wie gutgeschrieben und genau einmal – auch nach erneutem Abschluss und Neuladen':async(T,eq)=>{
   const {p,st}=await mkq(T);await qsOk(p);const s0=await state(p);
   st.qc(SID).conf.zaehler.kills=8;st.qc(SID).conf.zaehler['col.holz']=4;   // Server bestätigt (z. B. nach dem letzten Speichern)
   await p.evaluate(()=>__RW.qsSync(true));await qsOk(p);
-  const t=await sheet(p);eq([t.includes('Monster besiegen 5/5'),t.includes('Abschließen: 200 XP')],[true,true]);
+  const t=await sheet(p);eq([t.includes('Monster besiegen 5/5'),t.includes('Abschließen: 70 XP')],[true,true]);
   eq(await p.evaluate(()=>document.querySelector('#qb').textContent),'2','Abzeichen zählt die serverseitig abschließbaren Quests');
   const n0=st.calls.length;
   await p.evaluate(()=>document.querySelector('[data-a="qsdone"][data-k="tg:jagd"]').click());
   await until(async()=>(await state(p)).qrid,'Gutschrift verbucht');await qsOk(p);
   eq(qcalls(st,n0)[0],'POST quest_complete');eq(st.calls.slice(n0).find(c=>/quest_complete/.test(c.path)).body,{p_character:SID,p_quest_key:'tg:jagd',p_inst_key:'d:'+DAY});
-  let s1=await state(p);eq([s1.cu-s0.cu,s1.xp-s0.xp,s1.lv,s1.qrid],[300,200,12,[RJ]]);
-  eq((await toastTxt(p)).includes('Questbelohnung erhalten: 200 XP'),true,'Toast: '+await toastTxt(p));
+  let s1=await state(p);eq([s1.cu-s0.cu,s1.xp-s0.xp,s1.lv,s1.qrid],[24,70,12,[RJ]]);
+  eq((await toastTxt(p)).includes('Questbelohnung erhalten: 70 XP'),true,'Toast: '+await toastTxt(p));
   // Gegenstände: zweite Quest (Kupfer 120, 2 Heiltränke)
   await p.evaluate(()=>__RW.qsComplete('tg:holz','d:2026-12-08'));await until(async()=>(await state(p)).qrid.length===2,'zweite Gutschrift');
-  s1=await state(p);eq([s1.cu-s0.cu,s1.trank-s0.trank],[420,2]);
+  s1=await state(p);eq([s1.cu-s0.cu,s1.trank-s0.trank],[44,2]);
   // erneuter Abschluss: Server liefert dieselbe Gutschrift, keine zweite Anwendung
   await p.evaluate(()=>__RW.qsComplete('tg:jagd','d:2026-12-08'));await qsOk(p);await p.evaluate(()=>__RW.qsSync(true));await qsOk(p);
   eq(await state(p),s1,'unverändert');eq(st.qc(SID).rewards.length,2);
@@ -123,13 +123,13 @@ module.exports={
    st.qc(SID).conf.zaehler.kills=8;
    await A.p.evaluate(()=>__RW.qsSync(true));await qsOk(A.p);await A.p.evaluate(()=>__RW.qsComplete('tg:jagd','d:2026-12-08'));
    await until(()=>(srv(st).data.qrid||[]).includes(RJ),'Gerät A gespeichert');
-   eq(srv(st).data.cu,b0.cu+300,'Server: einmal');eq(st.qc(SID).rewards[0].status,abgleich?'im_spielstand':'offen');
+   eq(srv(st).data.cu,b0.cu+24,'Server: einmal');eq(st.qc(SID).rewards[0].status,abgleich?'im_spielstand':'offen');
    await B.p.evaluate(()=>__RW.qsSync(true));await qsOk(B.p);
    const b1=await state(B.p);
    if(abgleich)eq([b1.cu,b1.qrid],[b0.cu,undefined],'B: im_spielstand ohne eigene rid wird nicht angewandt');
-   else{eq([b1.cu-b0.cu,b1.qrid],[300,[RJ]],'B: eigener (älterer) Stand bekommt die Gutschrift einmal');
+   else{eq([b1.cu-b0.cu,b1.qrid],[24,[RJ]],'B: eigener (älterer) Stand bekommt die Gutschrift einmal');
      await until(()=>B.p.evaluate(()=>__RW.SY.st==='conflict'),'B: Versionskonflikt statt Überschreiben');
-     eq(srv(st).data.cu,b0.cu+300,'Server unverändert: einmal');
+     eq(srv(st).data.cu,b0.cu+24,'Server unverändert: einmal');
      st.qc(SID).conf.zaehler['col.holz']=4;await A.p.evaluate(()=>__RW.qsSync(true));await qsOk(A.p);await A.p.evaluate(()=>__RW.qsComplete('tg:holz','d:2026-12-08'));
      await until(()=>(srv(st).data.qrid||[]).includes(RH),'A: zweite Gutschrift gespeichert');
      await B.p.evaluate(()=>__RW.qsSync(true));await qsOk(B.p);eq(await state(B.p),b1,'im Konflikt keine Buchung (neue offene Gutschrift bleibt liegen)');
@@ -146,7 +146,7 @@ module.exports={
    if(abgleich){eq([b.cu,b.qrid],[alt.cu,undefined],'Server meldet noch im_spielstand: abwarten');
      await B.p.evaluate(()=>{__RW.S.inv.holz=9;});await until(()=>st.qc(SID).rewards[0].status==='offen','Speichern ohne rid: wieder offen');
      await B.p.evaluate(()=>__RW.qsSync(true));await until(async()=>(await state(B.p)).qrid,'angewandt');b=await state(B.p);}
-   eq([b.cu-alt.cu,b.qrid],[300,[RJ]],'genau einmal');
+   eq([b.cu-alt.cu,b.qrid],[24,[RJ]],'genau einmal');
    await until(()=>(srv(st).data.qrid||[]).includes(RJ),'gespeichert');
    await B.p.reload();await B.p.waitForFunction(()=>window.__RW&&window.__RW.S);await qsOk(B.p);await sleep(300);
    eq((await state(B.p)).cu,b.cu,'nach Neuladen unverändert');eq(B.p.errors,[]);await B.p.context().close();}},
@@ -243,14 +243,14 @@ module.exports={
   await until(()=>p.evaluate(()=>__RW.QS.st==='fehlt'),'fehlende Funktion erkannt');await sleep(2500);
   eq(qcalls(st),['POST quest_state'],'nur ein Versuch');eq(p.errors,[]);await p.context().close();},
  /* ---------- Korrekturen nach rw-qa / rw-mobile-ux ---------- */
- 'Gutschrift: Obergrenzen (xp 5000, kupfer 10000, je Gegenstand 20) und nur für den aktiven Charakter':async(T,eq)=>{
+ 'Gutschrift: Obergrenzen (xp 1350, kupfer 490, je Gegenstand 12) und nur für den aktiven Charakter':async(T,eq)=>{
   const {p}=await mkq(T);await qsOk(p);const s0=await state(p);
   const r=await p.evaluate(id=>{const B=(i,b)=>__RW.qsBook([{rid:'tg:g'+i+'|d:2026-12-08',status:'offen',belohnung:b}],id).length;
-    return [B(1,{xp:5001}),B(2,{kupfer:10001}),B(3,{items:{trank:21}}),B(4,{xp:1e8}),
+    return [B(1,{xp:1351}),B(2,{kupfer:491}),B(3,{items:{stock:13}}),B(4,{xp:1e8}),
       __RW.qsBook([{rid:'tg:g5|d:2026-12-08',status:'offen',belohnung:{kupfer:7}}],'c0000000-0000-4000-8000-0000000000ff').length,
-      B(6,{xp:5000,kupfer:10000,items:{trank:20}})];},SID);
+      B(6,{xp:1350,kupfer:490,items:{stock:12}})];},SID);
   eq(r,[0,0,0,0,0,1],'über der Grenze und fremder Charakter: nichts; genau an der Grenze: gebucht');
-  const s1=await state(p);eq([s1.cu-s0.cu,s1.trank-s0.trank,s1.qrid],[10000,20,['tg:g6|d:2026-12-08']]);
+  const s1=await state(p);eq([s1.cu-s0.cu,s1.qrid],[490,['tg:g6|d:2026-12-08']]);eq(await p.evaluate(()=>__RW.S.inv.stock||0),12);
   eq(p.errors,[]);await p.context().close();},
  'rid-Liste: erst endgültige entfernen, dann auf die neuesten 1000 kürzen; neue rid bleibt immer erhalten':async(T,eq)=>{
   const {p}=await mkq(T);await qsOk(p);
@@ -284,7 +284,7 @@ module.exports={
   eq([t.includes('Wird abgeschlossen …'),t.includes('Erst möglich')],[true,false]);await p.evaluate(()=>{__RW.QS.busy=false;});
   await p.evaluate(()=>__RW.qsComplete('tg:jagd','d:2026-12-08'));await until(async()=>(await state(p)).qrid,'gebucht');await qsOk(p);
   t=await sheet(p);const tag=t.slice(t.indexOf('Tagesquests'),t.indexOf('Wochenquests'));
-  eq([tag.indexOf('Holz fürs Lager')<tag.indexOf('✓ Jagdtag'),tag.includes('Belohnung erhalten: 200 XP')],[true,true]);
+  eq([tag.indexOf('Holz fürs Lager')<tag.indexOf('✓ Jagdtag'),tag.includes('Belohnung erhalten: 70 XP')],[true,true]);
   eq(p.errors,[]);await p.context().close();},
  /* ---------- Paket 3d, QA (rw-qa): begrenzte Antwort von quest_state (Q4, B4) ---------- */
  'QA Paket 3d: begrenzte Antwort – alte Perioden fehlen, Gutschriften > 14 Tage nach Frist fehlen; Buchung, Bereinigung und Anzeige bleiben korrekt':async(T,eq)=>{
@@ -304,5 +304,42 @@ module.exports={
   await until(()=>(srv(st).data.qrid||[]).includes(Y),'gespeichert');eq(st.qc(SID).rewards.find(g=>g.rid===Y).status,'im_spielstand','Abgleich');
   const t=await sheet(p);eq([t.includes('Jagdtag'),t.includes('Holz fürs Lager'),t.includes('Lange Wanderung'),(t.match(/Jagdtag/g)||[]).length],[true,true,true,1],'Anzeige nur aktuelle Periode');
   await p.reload();await p.waitForFunction(()=>window.__RW&&window.__RW.S);await qsOk(p);await sleep(300);eq((await state(p)).cu,s1.cu,'nach Neuladen keine doppelte Anwendung');
+  eq(p.errors,[]);await p.context().close();},
+ /* ---------- Belohnungsgrenzen 10.12.2026 (Freigabe Pascal) ---------- */
+ 'Servergrenzen 10.12.: jede Gutschrift genau an der Grenze (alle Bereiche, Stufe 5, alle Gegenstände) wird angewandt, eine Einheit darüber nicht':async(T,eq)=>{
+  const {p}=await mkq(T);await qsOk(p);
+  // Werte aus quest_belohnung_grenzen (supabase/schema.sql, Stand 10.12.2026): höchste Stufe je Bereich, Gegenstände je Höchstmenge
+  const G={tag:[250,90],woche:[1350,490],story:[585,300],pruefung:[585,210],event:[585,210],neben:[146,52]};
+  const IT={trank:5,rune0:2,stock:12,stein:12,ranke:12,holz:12,kraut:12,eisenerz:5,fell:5,kaefer:5,hauer:5,gift:5,knochen:5,haut:5,geist:5,horn:5,feder:5};
+  const r=await p.evaluate(([G,IT,id])=>{let n=0;const B=b=>__RW.qsBook([{rid:'tg:grenze'+(++n)+'|d:2026-12-08',status:'offen',belohnung:b}],id).length;
+    const ok=[],no=[];
+    for(const k in G){ok.push(B({xp:G[k][0],kupfer:G[k][1]}));}
+    for(const i in IT)ok.push(B({items:{[i]:IT[i]}}));
+    no.push(B({xp:1351}),B({kupfer:491}),B({items:{stock:13}}),B({xp:1350,kupfer:491}));
+    return {ok,no,inv:__RW.S.inv.stock};},[G,IT,SID]);
+  eq(r.ok.every(x=>x===1),true,'gültige Gutschriften angewandt: '+JSON.stringify(r.ok));eq(r.no,[0,0,0,0],'über der Grenze: abgelehnt');
+  eq(p.errors,[]);await p.context().close();},
+ /* ---------- rw-qa 10.12.2026: Abgleich mit der Serverregel selbst (nicht mit abgeschriebenen Zahlen) ---------- */
+ 'QA Grenzen: Werte direkt aus schema.sql – Client nimmt jedes Servermaximum an (+1 nicht), Attrappe und Startkette liegen innerhalb':async(T,eq)=>{
+  const sql=require('fs').readFileSync(require('path').join(__dirname,'../../supabase/schema.sql'),'utf8');
+  const m=/function public\.quest_belohnung_grenzen\(\)[\s\S]*?select '([\s\S]*?)'::jsonb/.exec(sql);eq(!!m,true,'quest_belohnung_grenzen in schema.sql gefunden');
+  const g=JSON.parse(m[1]),BER=['tag','woche','story','pruefung','event','neben'];
+  eq(Object.keys(g).filter(k=>!BER.includes(k)).sort(),['items','items_arten','items_tag']);
+  const mx=k=>Math.max(...BER.map(b=>Math.max(...g[b][k]))),MX={xp:mx('xp'),kupfer:mx('kupfer'),item:Math.max(...Object.values(g.items))};
+  // Attrappe: jede Katalogbelohnung (jede Stufe; Einzelwert gilt für jede Stufe) innerhalb der Serverregel ihres Bereichs
+  const il=(b,i)=>b==='tag'&&g.items_tag[i]!==undefined?g.items_tag[i]:g.items[i],bad=[];
+  for(const d of fake().qdefs)for(let s=0;s<5;s++){
+    for(const k of ['xp','kupfer'])if(d.belohnung[k]!==undefined){const v=Array.isArray(d.belohnung[k])?d.belohnung[k][s]:d.belohnung[k];if(v>g[d.bereich][k][s])bad.push(d.quest_key+' '+k+' S'+(s+1));}
+    for(const i in d.belohnung.items||{})if(!(i in g.items)||d.belohnung.items[i]>il(d.bereich,i))bad.push(d.quest_key+' '+i);}
+  eq(bad,[],'Attrappenkatalog innerhalb der Servergrenzen');
+  const {p}=await mkq(T);await qsOk(p);
+  const r=await p.evaluate(([MX,keys,id])=>{let n=0;const B=b=>__RW.qsBook([{rid:'tg:qa'+(++n)+'|d:2026-12-08',status:'offen',belohnung:b}],id).length;
+    return {ok:[B({xp:MX.xp,kupfer:MX.kupfer}),...keys.map(i=>B({items:{[i]:MX.item}}))],no:[B({xp:MX.xp+1}),B({kupfer:MX.kupfer+1}),...keys.map(i=>B({items:{[i]:MX.item+1}}))],
+      start:__RW.QUESTS.filter(q=>q.k==='start').map(q=>q.r)};},[MX,Object.keys(g.items),SID]);
+  eq(r.ok.every(x=>x===1),true,'Servermaximum (xp '+MX.xp+', kupfer '+MX.kupfer+', je Gegenstand '+MX.item+') angewandt: '+JSON.stringify(r.ok));
+  eq(r.no.every(x=>x===0),true,'Servermaximum + 1 abgelehnt: '+JSON.stringify(r.no));
+  // Startkette (QUESTS, Einzelwerte) passt in die Story-Grenze der kleinsten Stufe – Grund für story-kupfer 300
+  const sMin=k=>Math.min(...g.story[k]),sb=r.start.filter(q=>(q.xp||0)>sMin('xp')||(q.kupfer||0)>sMin('kupfer')||Object.entries(q.items||{}).some(([i,v])=>!(i in g.items)||v>g.items[i]));
+  eq([r.start.length,sb],[4,[]],'Startkette innerhalb der Story-Grenzen');
   eq(p.errors,[]);await p.context().close();},
 };

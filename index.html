@@ -1795,8 +1795,9 @@ function qsKind(r){
   for(const k of ['level_unconfirmed','quest_not_ready','character_locked','not_found'])if(m===k)return k;
   return 'fehler';}
 /* Belohnung exakt wie gutgeschrieben, aber nur in der bekannten Form {xp, kupfer, items} mit eigenen ITEMS-Schlüsseln und innerhalb der Obergrenzen;
-   sonst gar nicht (die Gutschrift bleibt dann offen). Grenzen = Serverregel quest_belohnung_grenzen (höchstens 3.920 xp, 8.000 kupfer, 10 je Gegenstand) mit Abstand. */
-const QR_LIM={xp:5000,kupfer:10000,item:20};
+   sonst gar nicht (die Gutschrift bleibt dann offen). Grenzen = höchste Werte der Serverregel quest_belohnung_grenzen über alle Bereiche und Stufen
+   (Freigabe Pascal 10.12.2026: xp 1350 = woche/Stufe 5, kupfer 490 = woche/Stufe 5, je Gegenstand 12), ohne Abstand: jede gültige Gutschrift passt. */
+const QR_LIM={xp:1350,kupfer:490,item:12};
 function qsReward(b){
   if(!isObj(b))return null;const o={},int=(v,mx)=>Number.isInteger(v)&&v>=0&&v<=mx;
   for(const k in b){

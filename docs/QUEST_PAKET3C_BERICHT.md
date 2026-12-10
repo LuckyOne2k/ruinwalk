@@ -14,7 +14,7 @@ Paket 3c bindet Tages- und Wochenquests im Spiel an – nur für Cloud-Charakter
 | Auffrischen | Beim Öffnen des Questmenüs (gedrosselt 10 s), nach erfolgreichem Speichern, solange Quests offen sind oder auf das bestätigte Level gewartet wird (frühestens 20 s nach dem letzten Abruf), sonst alle 5 min; nach Fehlern nach 1 min. |
 | Anzeige | Fortschritt = bestätigter Zähler − festgeschriebener Startstand, gedeckelt auf die Menge (`qsProg`). **Keine Clientwerte.** „Abschließen“ erscheint nur, wenn das Ziel laut Server erreicht ist. Abzeichen am Questknopf zählt diese Quests mit. |
 | Abschluss | `quest_complete(Charakter, quest_key, inst_key)`. Antwort `abgeschlossen` → Gutschrift verbuchen; `verfallen` → „⌛ Diese Quest ist abgelaufen.“ |
-| Gutschrift | `qsBook` ist der einzige Weg in den Spielstand: nur für den aktiven Charakter, nur Status `offen`, nur wenn die `rid` noch nicht in `S.qrid` steht, nur in der Form `{xp, kupfer, items}`. Gegenstände müssen **eigene** Schlüssel von `ITEMS` sein (`hasOwnProperty`, keine Namen aus `Object.prototype` wie `constructor`/`__proto__`), Mengen innerhalb der Client-Obergrenzen (xp ≤ 5.000, kupfer ≤ 10.000, je Gegenstand ≤ 20; Serverregel 3b: höchstens 3.920 / 8.000 / 10). Anwendung über `giveReward` (dieselbe Funktion wie Paket 1: `addXP` → `add` → `earn`), dann `save()` und Sync. |
+| Gutschrift | `qsBook` ist der einzige Weg in den Spielstand: nur für den aktiven Charakter, nur Status `offen`, nur wenn die `rid` noch nicht in `S.qrid` steht, nur in der Form `{xp, kupfer, items}`. Gegenstände müssen **eigene** Schlüssel von `ITEMS` sein (`hasOwnProperty`, keine Namen aus `Object.prototype` wie `constructor`/`__proto__`), Mengen innerhalb der Client-Obergrenzen (seit 10.12.2026: xp ≤ 1.350, kupfer ≤ 490, je Gegenstand ≤ 12 = höchste Werte der Serverregel, siehe §11). Anwendung über `giveReward` (dieselbe Funktion wie Paket 1: `addXP` → `add` → `earn`), dann `save()` und Sync. |
 | Aufräumen | Zuerst fallen rids mit Status `endgueltig` oder `verfallen` aus `S.qrid`, danach werden neue angehängt und auf die neuesten 1000 gekürzt. Unbekannte rids bleiben. Beim Hochladen eines lokalen Charakters als **neuer** Cloud-Charakter (`acUpload`) wird `qrid` nicht mitgeschickt (die rid enthält keinen Charakter). |
 
 **Warum keine doppelte Anwendung möglich ist:** Belohnung und `rid` stehen im selben Spielstand-Dokument. Wird der Stand gespeichert, geladen, im Konflikt ersetzt oder auf eine Sicherung zurückgesetzt, wandern beide gemeinsam. Ein Stand enthält eine Gutschrift also höchstens einmal. Endgültige/verfallene Gutschriften werden nie wieder `offen` (Tabellenregel `quest_rewards_guard`), deshalb ist das Entfernen aus der Liste sicher.
@@ -141,4 +141,29 @@ Je Schutz in `index.html` entfernt, `ONLY=quests npm test`, danach wiederhergest
 | X13 Zahlengrenze in `qsReward` entfernt | 1 |
 | B1 alte `ITEMS[i]`-Prüfung | 1 (QA-Test) |
 | B2 `qrid` beim Hochladen mitgenommen | 1 |
+
+## 11. Nachtrag: gesenkte Belohnungsgrenzen (Freigabe Pascal 10.12.2026)
+Zweig `quest/katalog-entwurf` (Worktree `ruinwalk-qk`), uncommittet. Grundlage: `quest_belohnung_grenzen` in `supabase/schema.sql` (Q3, neue Werte).
+
+**Client (`index.html`, `QR_LIM`)**
+| | vorher | jetzt | höchster Serverwert |
+|---|---|---|---|
+| xp | 5.000 | **1.350** | woche, Stufe 5 |
+| kupfer | 10.000 | **490** | woche, Stufe 5 (story 300) |
+| je Gegenstand | 20 | **12** | stock, stein, ranke, holz, kraut |
+
+Ohne Sicherheitsabstand: Die Client-Grenze ist genau das Maximum über alle Bereiche, Stufen und Gegenstände. Damit wird keine gültige Servergutschrift abgelehnt (geprüft gegen die ganze Grenztabelle, Test unten), und nichts über dem Servermaximum wird angenommen. Ein Abstand nach oben hätte keinen Nutzen, weil der Server mehr ohnehin nicht gutschreiben kann. Der Client prüft bewusst nur das Maximum über alle Bereiche, nicht je Bereich und Stufe (die Gutschrift enthält den Bereich nur indirekt über die rid; die genaue Regel bleibt Sache des Servers). Ändern sich die Servergrenzen, muss `QR_LIM` mitgezogen werden, sonst werden höhere gültige Gutschriften abgelehnt (die Gutschrift bliebe offen, nichts geht doppelt).
+
+**Attrappe (`tests/fake_supabase.js`)**: Testkatalog genau an die neuen Grenzen gelegt (Stufe 2 bei Level 12):
+| Testquest | vorher | jetzt | Gutschrift Stufe 2 |
+|---|---|---|---|
+| `tg:jagd` | xp 100–900, kupfer 150–1.800 | xp [20,70,120,180,250], kupfer [20,24,40,60,90] (= Grenzen Tag) | 70 XP, 24 Kupfer |
+| `tg:holz` | kupfer 120, 2 Heiltränke | kupfer 20 (Einzelwert = kleinste Stufe), 2 Heiltränke (`items_tag` trank 2) | 20 Kupfer, 2 Heiltränke |
+| `wo:wanderung` | xp 500–3.500, kupfer 600–7.000, 1 rune0 | xp [110,380,650,970,1350], kupfer [110,130,220,320,490] (= Grenzen Woche), 1 rune0 | 380 XP, 130 Kupfer, 1 Schmiederune |
+
+`tests/cases/quests.js`: Erwartungen nachgezogen (200 XP/300 Kupfer → 70 XP/24 Kupfer, 420 → 44 Kupfer, Grenztest auf 1.350/490/12). Neuer Fall „Servergrenzen 10.12.“: je Bereich (tag, woche, story, pruefung, event, neben) xp und kupfer der Stufe 5 sowie jeder Gegenstand mit seiner Höchstmenge werden angewandt; xp 1.351, kupfer 491, stock 13 und die Kombination 1.350/491 werden abgelehnt.
+
+**Tests**: `ONLY=quests` 26/26. `npm test` 2× vollständig: **259/259** und **259/259**. `mobile-check.js`: 24 Ansichten, 0 Befunde.
+**Beobachtung (nicht untersucht, kein Quest-Bezug belegt):** Während der Läufe hat der Netzwerk-Proxy der Sitzung 4 Verbindungsversuche zur Live-Adresse `malbiahllucctiafzydv.supabase.co` abgewiesen (HTTP 403, es kam keine Verbindung zustande). Harness und Mobile-Prüfung leiten `.supabase.co` auf Attrappe bzw. Abbruch. Vermutung: `keepalive`-Anfragen beim Schließen von Testseiten (`syncFlush`/`pagehide`), die Playwright-Routen nach dem Schließen nicht mehr abfangen. Für `rw-qa` zur Prüfung, damit Tests nie echte Server erreichen können.
+**Mutationsprobe**: `QR_LIM` zurück auf {5000, 10000, 20} → 2 Fälle rot (Grenztest und neuer Fall „Servergrenzen 10.12.“), danach byte-gleich wiederhergestellt.
 

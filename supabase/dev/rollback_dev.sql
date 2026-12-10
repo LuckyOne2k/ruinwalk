@@ -197,7 +197,7 @@ insert into rw_manifest(kind, entry) values
     ('pfn','purge_account_backups(p_account uuid)=a4f611ba71935c9b7c0d0a95d389f3fa'),
     ('pfn','purge_expired_backups()=3fdff8cca7857bfa7746bf4e8580f783'),
     ('pfn','quest_aktivieren(p_character uuid)=ad1a672923c8fc76d05ce15778c498a5'),
-    ('pfn','quest_belohnung_grenzen()=0184c5972ba9623dc8519aea7a3c66fd'),
+    ('pfn','quest_belohnung_grenzen()=d71df8acd02283ac78f493e9b25415c8'),
     ('pfn','quest_belohnung_ok(p_bereich text, p jsonb)=b5a70a46f9e20cc0694bec952eb575fe'),
     ('pfn','quest_belohnung_stufe(p jsonb, p_stufe integer)=1ee35155ad4bbf44a6f473d50cc4d4d5'),
     ('pfn','quest_bereich(p_key text)=f79630895a253b52b7a6879b35436251'),
