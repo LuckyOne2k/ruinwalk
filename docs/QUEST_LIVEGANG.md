@@ -1,0 +1,32 @@
+# Quest-System: Livegang (11.12.2026)
+
+Auftrag Pascal (11.12.2026): „Erst probe, wenn grün dann direkt einspielen, mergen am Ende.“
+Eingespielt auf Produktion `malbiahllucctiafzydv`: **B4 → Q1 → Q2 → Q3 + Q4 → Katalog v1**. **B2 und `rwi` (Instanzkampf) sind nicht eingespielt.**
+
+## 1. Ausgangslage (lesend geprüft)
+- Live waren nur die Migrationen `ruinwalk_schema_phase1`, `ruinwalk_perf_fixes`, `ruinwalk_s1_backup_thinning`, `d3_konto_loeschen`: 6 Tabellen, 19 Funktionen, kein `rwi`, 2 Konten, 2 Charaktere.
+- Damit fehlten außer Q2–Q4 auch **B4 und Q1** (Annahme „Q1 live“ war falsch). Q1 ist Voraussetzung von Q2, daher mit eingespielt.
+- Fingerabdruck (`supabase/tests/fingerprint.sql`) live: 181 Zeilen.
+
+## 2. Probe
+1. **Lokal (PG17):** `schema.sql` + Rollbacks Q4, Q3, Q2, Q1, B4, B2 = Live-Nachbau. Im Modus „ältere Projekte“ (automatische Rechte für `service_role`) **zeilengleich mit live**. Danach die Kette: fehlerfrei; Endstand = frisches `schema.sql` + Katalog bis auf `delete_character` (B2). `10_tests.sql` auf dem Endstand ohne Katalog: 700/703, die 3 roten sind die B2-Prüfungen (247–249). Mit Katalog zusätzlich 4 Rotationsfälle rot (297, 306, 308, 309) – erwartet, weil diese Tests einen leeren Katalog voraussetzen (gleich auf frischem `schema.sql` + Katalog).
+2. **Dev (`jlkqktmvqxibqdcobbhf`, durch rw-backend-security):** Live-Nachbau → Fingerabdruck = lokal (`fp_basis_legacy`); Kette einzeln, alle eingebauten Vorprüfungen bestanden; Fingerabdruck = lokal (`fp_kette_legacy`, 474 Zeilen). Rauchtest mit 5 Testkonten (Stufe 1–5): je 6 Quests aktiviert, Abschluss ohne Fortschritt 30/30 abgelehnt (`quest_not_ready`), am Ziel 30/30 mit Gutschrift = Katalog der Stufe; fremder Charakter `not_found`, anon `permission denied`. Testkonten und Testschemas danach entfernt. Jeder Schreibaufruf mit Schutzblock auf die Dev-Datenbankkennung.
+
+## 3. Einspielen (Produktion)
+- Vorher: Fingerabdruck unverändert (md5 identisch), keine aktiven Sitzungen.
+- Weg: Supabase-Connector (`execute_sql`), Dateiinhalt ab `begin;` unverändert (nur Kopfkommentare gekürzt, Funktionskörper wörtlich). Q3 und Q4 in einem Aufruf (zwei Transaktionen nacheinander).
+- Zwischenprüfungen: `save_character` nach B4 md5 `c8d0c1d9…` ✓, `quest_state` nach Q1 `4409049c…` ✓, `quest_nach_speichern` nach Q2 `41ede53b…` ✓ (= Vorprüfwerte von Q2/Q4).
+- Nachher: Fingerabdruck live **= Dev-Probe = lokale Kette** (474 Zeilen, md5 `69e5808b…`), `quest_defs` 24, `quest_pools` 24, Rotation entsteht beim ersten Aufruf.
+- Advisors: keine neuen Befunde. Gemeldet werden nur die gewollten Client-RPCs (`authenticated` darf SECURITY-DEFINER-Funktionen aufrufen), Tabellen mit RLS ohne Richtlinie (`quest_pools`, `quest_audit`, `npc_seed` – bewusst keine Clientrechte) und Altpunkte (Schutz vor geleakten Passwörtern aus, `audit_log`-Fremdschlüssel ohne Index).
+- Die Migrationsliste des Projekts (`supabase_migrations`) enthält diese Schritte **nicht** (eingespielt per SQL, nicht per `apply_migration`); Nachweis ist dieses Dokument.
+
+## 4. Nicht geprüft
+- Aufruf über die REST-Schnittstelle mit echtem Konto (Netz der Sitzung sperrt den Host). Erster echter Test: im Spiel mit einem Cloud-Charakter die Quests öffnen.
+- Nebenläufigkeit, Fristablauf und der `qrid`-Abgleich auf echtem Supabase (lokal und in der CI getestet).
+
+## 5. Rücknahme
+In umgekehrter Reihenfolge, nur nach Freigabe: Katalog (`delete … version = 1`, nur solange keine Rotation ihn nennt, sonst `aktiv = false`), `rollback_q4…`, `rollback_q3…`, `rollback_q2…`, `rollback_q1…`, `rollback_b4…`.
+
+## 6. Offen
+- **B2** (Sperrreihenfolge beim Charakterlöschen, behebt die Verklemmung mit der Kontolöschung) ist getestet, aber nicht live – eigene Freigabe.
+- Dev ist nicht mehr leer (spiegelt Produktion); `install_dev.sh` bricht dort im Preflight ab, bis Dev geleert ist.

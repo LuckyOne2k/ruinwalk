@@ -1,5 +1,5 @@
 -- =============================================================================================================
--- Entwurf – nicht einspielen ohne Pascals Freigabe.
+-- Freigegeben (Pascal 10.12.2026) und LIVE eingespielt am 11.12.2026 (docs/QUEST_LIVEGANG.md). Nicht erneut einspielen.
 -- Questkatalog v1: Tages- und Wochenquests für quest_defs (Version 1) und quest_pools (Rotation).
 -- Stand 2026-12-10 · Zweig quest/katalog-entwurf · Beschreibung: docs/QUEST_KATALOG_V1_ENTWURF.md
 -- Erzeugt aus einer Katalogliste (rw-welt-ki). Nur lokal gegen ein temporäres Postgres mit supabase/schema.sql geprüft.

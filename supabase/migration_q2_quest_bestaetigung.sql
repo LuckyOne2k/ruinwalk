@@ -1,4 +1,4 @@
--- MIGRATION Q2 (NICHT ANGEWENDET): Quest-System Paket 3a – bestätigte Werte beim Speichern (docs/QUEST_PAKET3A_BERICHT.md).
+-- MIGRATION Q2 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Quest-System Paket 3a – bestätigte Werte beim Speichern (docs/QUEST_PAKET3A_BERICHT.md).
 -- Nur nach ausdrücklicher Freigabe auf einem Projekt einspielen. Voraussetzungen (werden VOR jeder Änderung geprüft, sonst Abbruch ohne Änderung):
 --   * Q1 eingespielt (supabase/migration_q1_quest_grundlage.sql), Q2 noch nicht;
 --   * public.save_character ist die B4-Fassung (supabase/migration_b4_speichern_reihenfolge.sql; Vergleich über md5 des Funktionstexts).

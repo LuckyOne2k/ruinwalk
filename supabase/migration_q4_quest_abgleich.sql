@@ -1,4 +1,4 @@
--- MIGRATION Q4 (NICHT ANGEWENDET): Quest-System Paket 3d – Abgleich offen <-> im_spielstand und Begrenzung von quest_state (docs/QUEST_PAKET3D_BERICHT.md).
+-- MIGRATION Q4 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Quest-System Paket 3d – Abgleich offen <-> im_spielstand und Begrenzung von quest_state (docs/QUEST_PAKET3D_BERICHT.md).
 -- Nur nach ausdrücklicher Freigabe auf einem Projekt einspielen. Voraussetzungen (werden VOR jeder Änderung geprüft, sonst Abbruch ohne Änderung):
 --   * Q3 eingespielt (supabase/migration_q3_quest_abschluss.sql, damit auch Q2, Q1 und B4), Q4 noch nicht;
 --   * public.quest_state ist die Q1-Fassung und public.quest_nach_speichern die Q2-Fassung (Vergleich über md5 des Funktionstexts), damit

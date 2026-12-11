@@ -1,4 +1,4 @@
--- MIGRATION B4 (NICHT ANGEWENDET): Sperrreihenfolge beim Speichern und Verschieben eines Charakters (B-4, docs/B4_BERICHT.md).
+-- MIGRATION B4 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Sperrreihenfolge beim Speichern und Verschieben eines Charakters (B-4, docs/B4_BERICHT.md).
 -- Nur nach ausdrücklicher Freigabe auf dem Live-Projekt einspielen. Vorher den Live-Stand von public.save_character und public.move_character mit
 -- supabase/rollback_b4_speichern_reihenfolge.sql vergleichen (der Rollback enthält die erwartete heutige Fassung). Es werden keine Nutzerdaten verändert.
 -- Wirkung: beide Funktionen sperren zuerst die eigene Profilzeile (for key share), danach die Charakterzeile. Damit verklemmen sie sich nicht mehr mit

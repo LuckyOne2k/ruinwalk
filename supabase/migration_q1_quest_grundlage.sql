@@ -1,4 +1,4 @@
--- MIGRATION Q1 (NICHT ANGEWENDET): Quest-System Paket 2 – Server-Grundgerüst (docs/QUEST_PAKET2_BERICHT.md).
+-- MIGRATION Q1 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Quest-System Paket 2 – Server-Grundgerüst (docs/QUEST_PAKET2_BERICHT.md).
 -- Nur nach ausdrücklicher Freigabe auf einem Projekt einspielen. Voraussetzung: Stand supabase/schema.sql vor Q1 (B2/B4 empfohlen, nicht zwingend:
 -- Q1 ändert keine bestehende Funktion). Legt nur NEUE Objekte an (10 Tabellen, 18 Funktionen, 7 Trigger, 7 Lese-Policies) und verändert keine
 -- Nutzerdaten. Rücknahme: supabase/rollback_q1_quest_grundlage.sql. Die Tages-/Wochenaktivierung bleibt bis Paket 3 gesperrt (K1/K2).

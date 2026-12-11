@@ -1,4 +1,4 @@
--- MIGRATION Q3 (NICHT ANGEWENDET): Quest-System Paket 3b – Aktivieren und Abschließen (docs/QUEST_PAKET3B_BERICHT.md).
+-- MIGRATION Q3 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Quest-System Paket 3b – Aktivieren und Abschließen (docs/QUEST_PAKET3B_BERICHT.md).
 -- Nur nach ausdrücklicher Freigabe auf einem Projekt einspielen. Voraussetzungen (werden VOR jeder Änderung geprüft, sonst Abbruch ohne Änderung):
 --   * Q2 eingespielt (supabase/migration_q2_quest_bestaetigung.sql, damit auch Q1 und B4), Q3 noch nicht;
 --   * alle vorhandenen Katalogzeilen (quest_defs) erfüllen die neue Belohnungsregel (sonst Abbruch mit Liste der Zeilen, nichts geändert).
