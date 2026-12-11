@@ -4,13 +4,13 @@ titel: Story – Schick das jemandem: Pfad-Freitag #1 Ritter (zu Beitrag 019)
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-11, direkt nach 019 (Fr, Rhythmus „Schick das jemandem, der …“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/034_story_schick_das_ritter.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-11 17:37 MEZ (16:37:01 UTC, autonom, instagram-story:18096143882294310)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18096143882294310)
 ---
 
 ## Ziel
