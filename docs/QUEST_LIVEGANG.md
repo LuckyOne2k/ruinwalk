@@ -1,7 +1,7 @@
 # Quest-System: Livegang (11.12.2026)
 
 Auftrag Pascal (11.12.2026): „Erst probe, wenn grün dann direkt einspielen, mergen am Ende.“
-Eingespielt auf Produktion `malbiahllucctiafzydv`: **B4 → Q1 → Q2 → Q3 + Q4 → Katalog v1**. **B2 und `rwi` (Instanzkampf) sind nicht eingespielt.**
+Eingespielt auf Produktion `malbiahllucctiafzydv`: **B4 → Q1 → Q2 → Q3 + Q4 → Katalog v1**, danach am selben Tag **B2** (Abschnitt 7). **`rwi` (Instanzkampf) ist nicht eingespielt.**
 
 ## 1. Ausgangslage (lesend geprüft)
 - Live waren nur die Migrationen `ruinwalk_schema_phase1`, `ruinwalk_perf_fixes`, `ruinwalk_s1_backup_thinning`, `d3_konto_loeschen`: 6 Tabellen, 19 Funktionen, kein `rwi`, 2 Konten, 2 Charaktere.
@@ -28,5 +28,10 @@ Eingespielt auf Produktion `malbiahllucctiafzydv`: **B4 → Q1 → Q2 → Q3 + Q
 In umgekehrter Reihenfolge, nur nach Freigabe: Katalog (`delete … version = 1`, nur solange keine Rotation ihn nennt, sonst `aktiv = false`), `rollback_q4…`, `rollback_q3…`, `rollback_q2…`, `rollback_q1…`, `rollback_b4…`.
 
 ## 6. Offen
-- **B2** (Sperrreihenfolge beim Charakterlöschen, behebt die Verklemmung mit der Kontolöschung) ist getestet, aber nicht live – eigene Freigabe.
 - Dev ist nicht mehr leer (spiegelt Produktion); `install_dev.sh` bricht dort im Preflight ab, bis Dev geleert ist.
+
+## 7. Nachtrag B2 (11.12.2026, Auftrag Pascal)
+- B2 (`delete_character`: Profil zuerst sperren, dann Charakter – keine Verklemmung mit der Kontolöschung mehr) zuerst auf Dev, dann live.
+- Dev: Rauchtest in einer zurückgerollten Transaktion (Charakter angelegt und gelöscht, unbekannter Charakter `not_found`, Protokolleintrag vorhanden).
+- Live: Vorprüfung auf die erwartete Fassung (Fingerabdruck `cef84b4d…`), keine aktiven Sitzungen. Danach Fingerabdruck live (474 Zeilen, md5 `c91151ba…`) **= frisches `schema.sql` + Katalog v1** (lokal, Modus mit automatischen Rechten). Produktion entspricht damit vollständig dem getesteten Stand von `main` (ohne `rwi`).
+- Rücknahme: `supabase/rollback_b2_loeschreihenfolge.sql`.
