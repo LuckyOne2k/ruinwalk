@@ -23,16 +23,16 @@ try {
   await q(SCHEMA); for (const f of ['01_proto', '02_actions', '03_windows', '04_gruppe', '05_produktion']) await q(SQL(f));
 
   const execFns = (role, ns) => lines(`select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' from pg_proc p where p.pronamespace='${ns}'::regnamespace and has_function_privilege('${role}', p.oid, 'EXECUTE') order by 1`);
-  const CLIENT = ['create_character(p_slot integer, p_name text, p_data jsonb)', 'delete_account(p_confirm text)', 'delete_character(p_id uuid)', 'list_characters()', 'move_character(p_id uuid, p_target integer)', 'quest_state(p_character uuid)', 'save_character(p_id uuid, p_expected_version integer, p_data jsonb)', 'touch_login()'];
+  const CLIENT = ['create_character(p_slot integer, p_name text, p_data jsonb)', 'delete_account(p_confirm text)', 'delete_character(p_id uuid)', 'list_characters()', 'move_character(p_id uuid, p_target integer)', 'quest_aktivieren(p_character uuid)', 'quest_complete(p_character uuid, p_quest_key text, p_inst_key text)', 'quest_state(p_character uuid)', 'save_character(p_id uuid, p_expected_version integer, p_data jsonb)', 'touch_login()'];
   const WRAP = ['group_action(p_fight bigint, p_round integer, p_action jsonb, p_character uuid)', 'group_heartbeat(p_instance bigint, p_character uuid)', 'group_join(p_instance bigint, p_character uuid)', 'group_leave(p_instance bigint, p_character uuid)', 'group_ready(p_instance bigint, p_character uuid)', 'group_revive_decline(p_fight bigint, p_character uuid)', 'group_revive_use(p_fight bigint, p_character uuid)', 'group_view(p_instance bigint, p_character uuid)'];
   const anonFns = await execFns('anon', 'public'), authFns = await execFns('authenticated', 'public'), svcFns = await execFns('service_role', 'public');
   eq(anonFns, ['username_available(p_name text)'], 'public: anon führt NUR username_available aus');
-  ok(authFns.includes('username_available(p_name text)') && CLIENT.every((f) => authFns.includes(f)), 'public: authenticated führt alle 8 Client-Funktionen (inkl. quest_state, Quest Paket 2) und username_available aus');
+  ok(authFns.includes('username_available(p_name text)') && CLIENT.every((f) => authFns.includes(f)), 'public: authenticated führt alle 10 Client-Funktionen (inkl. quest_state, Quest Paket 2; quest_aktivieren, quest_complete, Quest Paket 3b) und username_available aus');
   const wrapNames = WRAP.map((w) => w.split('(')[0]);
   ok(wrapNames.every((w) => authFns.some((f) => f.startsWith(w + '('))), 'public: authenticated führt alle 8 group_*-Wrapper aus', authFns.filter((f) => f.startsWith('group_')).length + ' gefunden');
   const extraAuth = authFns.filter((f) => ![...CLIENT, 'username_available(p_name text)'].includes(f) && !f.startsWith('group_'));
   eq(extraAuth, [], 'public: authenticated führt NICHTS darüber hinaus aus (keine Helfer, Trigger, purge_*, has_entitlement, is_verified, safe_*)');
-  ok(authFns.length === 17, 'public: authenticated führt genau 17 Funktionen aus', String(authFns.length));
+  ok(authFns.length === 19, 'public: authenticated führt genau 19 Funktionen aus', String(authFns.length));
   // service_role: Standardrechte der Dev-Umgebung geben ihm EXECUTE auf neue Funktionen in public; ausdrücklich entzogen ist nur purge_account_backups (bekannter Befund A)
   ok(!svcFns.some((f) => f.startsWith('purge_account_backups')), 'public: service_role hat KEIN EXECUTE auf purge_account_backups');
   ok(svcFns.some((f) => f.startsWith('purge_expired_backups')), 'public: service_role führt purge_expired_backups aus');

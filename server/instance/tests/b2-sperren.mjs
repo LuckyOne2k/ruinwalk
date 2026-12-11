@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '../../..');
 const PORT = +(process.env.PORT || 54741);
@@ -521,10 +522,13 @@ try {
       const sig = { save_character: 'uuid,integer,jsonb', move_character: 'uuid,integer' };
       const md5 = async () => { const o = []; for (const n of Object.keys(sig)) o.push(await q2(`select md5(prosrc) || ':' || prosecdef || ':' || array_to_string(proconfig, ';') || ':' || coalesce(array_to_string(proacl, ';'), '') from pg_proc where oid = 'public.${n}(${sig[n]})'::regprocedure`)); return o.join('|'); };
       const vorher = await md5(); await q2(readFileSync(join(ROOT, 'supabase/migration_b4_speichern_reihenfolge.sql'), 'utf8')); const nach = await md5();
-      const ziel = []; for (const n of Object.keys(sig)) ziel.push(await q(`select md5(prosrc) from pg_proc where oid = 'public.${n}(${sig[n]})'::regprocedure`));
+      // Quest Paket 3a (Q2): save_character in schema.sql = B4-Fassung + eine Zeile (Aufruf quest_nach_speichern); Ziel für B4 ist der Text ohne diese Zeile
+      const b4Ziel = () => { const [a] = fn(neu, 'save_character'), b = neu.indexOf('$$', a) + 2, e = neu.indexOf('$$', b);
+        return createHash('md5').update(neu.slice(b, e).split('\n').filter((l) => !/^\s*perform public\.quest_nach_speichern\(/.test(l)).join('\n')).digest('hex'); };
+      const ziel = []; for (const n of Object.keys(sig)) ziel.push(n === 'save_character' ? b4Ziel() : await q(`select md5(prosrc) from pg_proc where oid = 'public.${n}(${sig[n]})'::regprocedure`));
       await q2(readFileSync(join(ROOT, 'supabase/rollback_b4_speichern_reihenfolge.sql'), 'utf8')); const zurueck = await md5();
       ok(nach.split('|').map((x) => x.split(':')[0]).join('|') === ziel.join('|') && vorher !== nach && zurueck === vorher,
-         `V6-15 (${legacy ? 'legacy' : 'neu'}): Migration B4 auf dem Stand vor B4 ergibt exakt save_character/move_character aus schema.sql; Rollback stellt Quelltext, SECURITY DEFINER, search_path und ACL wieder her`, `${vorher.slice(0, 8)} -> ${nach.slice(0, 8)} -> ${zurueck.slice(0, 8)}`);
+         `V6-15 (${legacy ? 'legacy' : 'neu'}): Migration B4 auf dem Stand vor B4 ergibt exakt save_character (ohne den Q2-Aufruf, Paket 3a)/move_character aus schema.sql; Rollback stellt Quelltext, SECURITY DEFINER, search_path und ACL wieder her`, `${vorher.slice(0, 8)} -> ${nach.slice(0, 8)} -> ${zurueck.slice(0, 8)}`);
     } finally { C2.stop(); }
   });
 
