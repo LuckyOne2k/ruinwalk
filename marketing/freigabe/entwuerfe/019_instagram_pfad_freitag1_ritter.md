@@ -4,7 +4,7 @@ titel: Einzelbild – Pfad-Freitag #1: Krieger → Ritter → Paladin → ??? (F
 kanal: instagram
 format: post
 geplant_fuer: 2026-12-11 (Fr, Serie „Pfad-Freitag“), Feed 17:35
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/019_pfad_freitag_ritter.jpg

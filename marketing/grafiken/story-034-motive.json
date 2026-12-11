@@ -1,0 +1,16 @@
+[
+ {
+  "datei": "034_story_schick_das_ritter.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Neu im Feed · Pfad-Freitag #1",
+  "titel": "Wer steht immer vorne?",
+  "text": "Schick das jemandem, der für alle den Schild hebt. Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "figs/ritter.png", "name": "Ritter" },
+   { "bild": "figs/krieger.png", "name": "Krieger" }
+  ],
+  "chips": ["🛡️ Bollwerk", "✋ Heilige Hand", "❓ Verborgene Klasse"]
+ }
+]
