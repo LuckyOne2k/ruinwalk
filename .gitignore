@@ -5,3 +5,5 @@ node_modules/
 docs/mobile-check/
 docs/balancing/export/
 .claude/arbeitsstand/
+# Erzeugte Dev-Installationsdatei (laut build.sh nicht einchecken)
+supabase/dev/install_dev.sql

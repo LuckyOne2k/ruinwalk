@@ -59,7 +59,7 @@ module.exports={
     await p.evaluate(()=>{__RW.S.inv.holz=5;});await sleep(4500);});
   hostsOk(eq,r);noCoords(eq,r);
   const sb=r.ext.filter(x=>/supabase/.test(x.host));const paths=[...new Set(sb.map(x=>x.method+' '+x.path))].sort();REPORT.konto_cloud.supabasePfade=paths;
-  const allowedPath=/^(POST \/auth\/v1\/(token|logout)|GET \/auth\/v1\/user|POST \/rest\/v1\/rpc\/(create_character|save_character|list_characters|touch_login)|GET \/rest\/v1\/(characters|profiles|account_entitlements))$/;
+  const allowedPath=/^(POST \/auth\/v1\/(token|logout)|GET \/auth\/v1\/user|POST \/rest\/v1\/rpc\/(create_character|save_character|list_characters|touch_login|quest_state|quest_aktivieren|quest_complete)|GET \/rest\/v1\/(characters|profiles|account_entitlements|quest_defs))$/;   // quest_*: Quest-Paket 3c (Tages-/Wochenquests)
   eq(paths.filter(x=>!allowedPath.test(x)),[],'unerwartete Supabase-Endpunkte');
   for(const x of sb){if(x.apikey&&!/^sb_publishable_/.test(r.reqs.find(q=>q.host===x.host&&q.path===x.path).apikey||'sb_publishable_'))throw new Error('anderer Schlüssel als publishable');}
   const bad=r.reqs.filter(q=>/supabase/.test(q.host)&&/geo|coords|latitude|longitude|"lat"|"lon"|gps/i.test(q.body+q.query));eq(bad.length,0,'Standortbegriffe in Supabase-Anfragen');
