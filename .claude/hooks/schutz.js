@@ -11,7 +11,13 @@ process.stdin.on('data', d => raw += d);
 process.stdin.on('end', () => {
   let inp; try { inp = JSON.parse(raw); } catch { return; }
   const tool = inp.tool_name || '', ti = inp.tool_input || {};
-  const ask = reason => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } }));
+  // Rückfragen abschaltbar (Pascal, 11.12.2026: „ich erlaube dir das grundsätzlich alles“): .claude/rueckfragen.json {"rueckfragen": false}.
+  // Dann gibt der Hook keine "ask"-Entscheidung mehr aus; die inhaltlichen Regeln (CLAUDE.md) gelten unverändert. Die Abgleichpflicht (deny) bleibt.
+  // RW_RUECKFRAGEN=1 erzwingt Rückfragen (Tests der Prüflogik in .claude/tests/team-check.js).
+  let rueckfragen = true;
+  try { rueckfragen = JSON.parse(require('fs').readFileSync(require('path').join(process.env.CLAUDE_PROJECT_DIR || process.cwd(), '.claude/rueckfragen.json'), 'utf8')).rueckfragen !== false; } catch {}
+  if (process.env.RW_RUECKFRAGEN === '1') rueckfragen = true;
+  const ask = reason => { if (rueckfragen) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } })); };
 
   // Veröffentlichungsmodus (marketing/meta/modus.json): „autonom“ = rw-marketing darf über meta-api.js selbst posten
   // (das Skript erzwingt Qualitätsprüfung, Kanäle und Limits); sonst Rückfrage. Den Modus ändert nur Pascal.

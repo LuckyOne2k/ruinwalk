@@ -60,7 +60,7 @@ let st; try { st = JSON.parse(fs.readFileSync(path.join(C, 'settings.json'), 'ut
 for (const ev of Object.values((st || {}).hooks || {})) for (const h of ev) for (const x of h.hooks) {
   const m = x.command.match(/\.claude\/hooks\/[\w.-]+/); check(m && fs.existsSync(path.join(ROOT, m[0])), `Hook-Datei ${m && m[0]} existiert`);
 }
-const hook = (inp) => cp.execFileSync('node', [path.join(C, 'hooks/schutz.js')], { input: JSON.stringify(inp), env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT } }).toString();
+const hook = (inp, extra = { RW_RUECKFRAGEN: '1' }) => cp.execFileSync('node', [path.join(C, 'hooks/schutz.js')], { input: JSON.stringify(inp), env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT, ...extra } }).toString();
 const FAELLE = [
   // Modus aus marketing/meta/modus.json (Erwartung wird unten abhängig vom Modus gesetzt)
   [{ tool_name: 'Bash', tool_input: { command: 'node .claude/skills/ruinwalk-meta-publishing/scripts/meta-api.js veroeffentlichen a.md --senden' } }, 'MODUS'],
@@ -98,6 +98,13 @@ for (let [inp, soll] of FAELLE) {
   if (soll === 'MODUS') soll = MODUS !== 'autonom';
   const out = hook(inp); const ist = /"permissionDecision":"ask"/.test(out);
   check(ist === soll, `schutz.js: ${inp.tool_name} ${JSON.stringify(inp.tool_input).slice(0, 70)} → ${soll ? 'Rückfrage' : 'frei'}`);
+}
+
+// Schalter .claude/rueckfragen.json (Pascal, 11.12.2026): ohne RW_RUECKFRAGEN gilt die Datei; „rueckfragen: false“ → keine Rückfrage, sonst Rückfrage
+{
+  let rf = true; try { rf = JSON.parse(fs.readFileSync(path.join(C, 'rueckfragen.json'), 'utf8')).rueckfragen !== false; } catch {}
+  const out = hook({ tool_name: 'Bash', tool_input: { command: 'git push -u origin main' } }, { RW_RUECKFRAGEN: '' });
+  check(/"permissionDecision":"ask"/.test(out) === rf, `schutz.js: Schalter rueckfragen.json (${rf ? 'an' : 'aus'}) wird beachtet`);
 }
 
 // Abgleichpflicht beim Commit (in einem temporären Repo)
