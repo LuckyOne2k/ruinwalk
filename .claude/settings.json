@@ -16,12 +16,17 @@
       "Bash(node .claude/tests/team-check.js:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
-    ],
-    "ask": [
-      "Bash(git push origin main:*)",
-      "Bash(git push -u origin main:*)",
-      "Bash(git push --force:*)"
+      "Bash(git log:*)",
+      "Bash",
+      "Edit",
+      "Write",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "mcp__Supabase",
+      "mcp__claude-code-remote",
+      "mcp__github"
     ],
     "deny": [
       "Read(./.env)",
