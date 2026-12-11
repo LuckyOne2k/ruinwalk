@@ -1,4 +1,4 @@
--- MIGRATION B2 (NICHT ANGEWENDET): Sperrreihenfolge beim Löschen eines Charakters (B-2/B-3, docs/B2_V6_PRUEFUNG.md, „V6′“).
+-- MIGRATION B2 (LIVE eingespielt am 11.12.2026, docs/QUEST_LIVEGANG.md): Sperrreihenfolge beim Löschen eines Charakters (B-2/B-3, docs/B2_V6_PRUEFUNG.md, „V6′“).
 -- Nur nach ausdrücklicher Freigabe auf dem Live-Projekt einspielen. Vorher den Live-Stand von public.delete_character mit supabase/rollback_b2_loeschreihenfolge.sql
 -- vergleichen (der Rollback enthält die erwartete heutige Fassung). Es werden keine Nutzerdaten verändert.
 -- Wirkung: delete_character sperrt zuerst das eigene Profil (for key share; schließt sich nur mit delete_account/Kontolöschung aus), dann die eigene Charakterzeile
