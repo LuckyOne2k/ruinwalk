@@ -34,3 +34,4 @@
 | 2026-12-11T16:36:51.615Z | autonom | 019_instagram_pfad_freitag1_ritter.md | instagram:18144191683538317 |
 | 2026-12-11T16:37:01.936Z | autonom | 034_instagram_story_schick_das_ritter.md | instagram-story:18096143882294310 |
 | 2026-12-12T16:37:33.217Z | autonom | 012_instagram_reel_levelaufstieg_klasse.md | instagram-reel:18119360582274634 |
+| 2026-12-12T16:38:42.062Z | autonom | 035_instagram_story_neu_im_feed_levelaufstieg1.md | instagram-story:17949053160369222 |

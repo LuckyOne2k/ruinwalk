@@ -1,0 +1,12 @@
+[
+  { "datei": "036_pfad_freitag_scharfschuetze.jpg", "format": "post", "layout": "klasse", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Pfad-Freitag #2 · Bogenschütze", "titel": "Scharfschütze → Meisterschütze → ???",
+    "text": "Der Pfad für Reichweite und kritische Treffer. Stufe drei bleibt geheim.",
+    "figuren": [
+      { "bild": "figs/meisterschuetze.png", "name": "Meisterschütze · Level 30" },
+      { "bild": "figs/scharfschuetze.png", "name": "Scharfschütze · Level 15" },
+      { "bild": "figs/bogen.png", "name": "Bogenschütze · Level 5" }
+    ],
+    "chips": ["🎯 Durchschlag", "💀 Todesschuss", "❓ Verborgene Klasse"]
+  }
+]

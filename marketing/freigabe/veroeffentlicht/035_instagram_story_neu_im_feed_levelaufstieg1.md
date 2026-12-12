@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Reel 012 (Levelaufstieg #1, Klassenwahl)
 kanal: instagram
 format: story
 geplant_fuer: Sa 12.12.2026, direkt nach Reel 012 (Rhythmus Sa „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/035_story_neu_im_feed_levelaufstieg1.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-12 17:38 MEZ (16:38:42 UTC, autonom, instagram-story:17949053160369222)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17949053160369222)
 ---
 
 ## Ziel
