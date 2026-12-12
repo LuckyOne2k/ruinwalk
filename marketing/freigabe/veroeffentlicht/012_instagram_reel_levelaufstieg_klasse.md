@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/012_reel_levelaufstieg_klasse.mp4
 video_url:
 vorschau_ms: 6500
 bild: marketing/grafiken/entwuerfe/012_reel_levelaufstieg_klasse_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-12T16:37:33Z (17:37 MEZ), instagram-reel:18119360582274634
+link: https://www.instagram.com/reel/Dg2v6X2hhHQ/
 ---
 
 ## Ziel
