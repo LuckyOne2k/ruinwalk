@@ -4,7 +4,7 @@ titel: Reel – Levelaufstieg #1: Level 5, Klassenwahl (Bogenschütze)
 kanal: instagram
 format: reel
 geplant_fuer: Sa 12.12.2026, 17:35 (Reel-Tag Sa)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/012_reel_levelaufstieg_klasse.mp4
