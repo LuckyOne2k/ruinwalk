@@ -4,7 +4,7 @@ titel: Karussell für Follower – Lebensraum im Detail: Sumpf & Wasser
 kanal: instagram
 format: karussell
 geplant_fuer: So 13.12.2026, 17:35 (Karussell für Follower)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/033_lebensraum_sumpf_1.jpg (+ _2 bis _6)
