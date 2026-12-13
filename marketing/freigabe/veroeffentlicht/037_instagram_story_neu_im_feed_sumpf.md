@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Karussell 033 (Lebensraum Sumpf & Wasser)
 kanal: instagram
 format: story
 geplant_fuer: So 13.12.2026, direkt nach Karussell 033 (Rhythmus So; „Neu im Feed“ laut Tageshinweis)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/037_story_neu_im_feed_sumpf.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-13 17:38 MEZ (16:38:25 UTC, autonom, instagram-story:17927897973225981)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17927897973225981)
 ---
 
 ## Ziel

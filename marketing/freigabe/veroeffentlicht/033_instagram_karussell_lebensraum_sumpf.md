@@ -4,13 +4,13 @@ titel: Karussell für Follower – Lebensraum im Detail: Sumpf & Wasser
 kanal: instagram
 format: karussell
 geplant_fuer: So 13.12.2026, 17:35 (Karussell für Follower)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/033_lebensraum_sumpf_1.jpg (+ _2 bis _6)
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-13 17:37 MEZ (16:37:23 UTC, autonom, instagram:18022004399971911)
+link: https://www.instagram.com/p/Dg5UvFoDCoY/
 ---
 
 ## Ziel
@@ -59,4 +59,4 @@ Seite 6: Groß ein grauer Saurier mit grünen Stacheln, daneben kleiner eine gr�
 
 ## Notizen für Pascal
 - Nur Sprites, keine Zahlen (Leben, Schaden, Dropchance, Panzerwert), weil sie sich beim Balancing ändern können.
-- Nicht veröffentlicht; vorgesehen für Sonntag 13.12.
+- Veröffentlicht So 13.12.2026, 17:37 MEZ (autonom).
