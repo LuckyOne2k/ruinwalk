@@ -9,7 +9,7 @@
       Die Anzeige „🧪 Testmodus“ wird ausgeblendet (nur kosmetisch). Wartezeiten werden herausgeschnitten (Aufnahme pausiert).
    3. Nimmt per Chrome-Screencast (CDP) 1080×1920 auf, Untertitel/Kicker liegen als eigene Ebene über dem Spiel (keine Klicks).
    4. Schneidet mit ffmpeg: 30 fps, H.264, stille AAC-Spur, +faststart, Schlusskarte mit Folgen-Hinweis.
-   Aufruf (Repo-Wurzel): node marketing/grafiken/reels_aufnahme.js [boss|igel|level …]   (ohne Argument: alle)
+   Aufruf (Repo-Wurzel): node marketing/grafiken/reels_aufnahme.js [boss|saurier|igel|level …]   (ohne Argument: alle)
    Leaflet: LEAFLET_DIR=<ordner mit leaflet.js/leaflet.css>, sonst lädt das Skript leaflet@1.9.4 per „npm pack“ in ein Temp-Verzeichnis.
    Ergebnis: marketing/grafiken/entwuerfe/01x_reel_<name>.mp4 (+ _vorschau.jpg) */
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
@@ -148,6 +148,40 @@ const SZENEN = {
       await A.p.waitForFunction(() => __rwMeld.some(t => /Abgewehrt/.test(t)), null, { timeout: 8000, polling: 30 });
       await A.sag(null, 'Abgewehrt. Doch der Kampf geht weiter.'); await A.kampf(1800);
       await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2400);
+    } },
+  // 038 Gebietsboss #2: Sumpfsaurier (MOBS.sumpfsaurier tier 'area', hab 's'; BFX.sumpfsaurier: Giftwolke = Zauber → Unterbrechen, Säurestrahl = Wucht → Abwehr)
+  saurier: { id: '038', datei: '038_reel_gebietsboss_sumpfsaurier.mp4', vorschau: 0.5, kicker: 'Gebietsboss #2', folge: 'Folge für<br>Teil 3', weiter: 'Nächster Gebietsboss,<br>neue Mechanik.',
+    seed: { lv: 45, cls: 'krieger', path: 'ritter', tier: 2, xp: 0, cu: 300, test: true, hp: 9999, en: 100, inv: { trank: 3 } },
+    async lauf(A) {
+      const id = await A.p.evaluate(() => { const R = __RW; let a = T.area(), e = a.find(x => x.type === 'sumpfsaurier');
+        // weitere Gebiete absuchen, falls im ersten kein Sumpfsaurier steht
+        for (let k = 1; !e && k < 40; k++) { R.setPos(R.P.lat + 0.02 * k, R.P.lon, 5); a = R.areaEnts(); e = a.find(x => x.type === 'sumpfsaurier'); }
+        if (!e) return null;
+        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.S.en = 100; R.S.mh[e.id] = 9200; R.select(e.id); return e.id; });
+      if (!id) throw new Error('kein Sumpfsaurier gefunden');
+      await A.zoom(19);
+      // Vorlauf (nicht im Video): angreifen, bis der Saurier herangekommen ist und die Giftwolke angekündigt wird (BFX: erster Angriff 9 s nach Kampfbeginn)
+      await A.p.evaluate(() => { const b = document.querySelector('#cAct'); if (b && !b.disabled) b.click(); });
+      await A.p.waitForFunction(() => /Giftwolke/.test(document.querySelector('#tele').textContent || ''), null, { timeout: 25000, polling: 30 });
+      await A.zoom(19); await A.p.evaluate(() => { __RW.S.hp = __RW.maxHP(); __RW.S.en = 100; });
+      // Hook ab Bild 1: Sumpfsaurier groß (Sprite m_sumpfsaurier) + Spieltext „Eine Giftwolke zieht auf.“ (4 Wörter, BFX.sumpfsaurier.a[0].h), Angriff läuft sofort
+      await A.sag('', ''); await A.hook('/_sprites/m_sumpfsaurier.png', 'Gebietsboss #2', 'Eine Giftwolke zieht auf.'); await A.warte(400);   // Tafel erst sichtbar, dann aufnehmen (sonst erstes Bild ohne Hook)
+      await A.start(); await A.kampf(900);
+      await A.hook(null); await A.sag('Gebietsboss #2 · Sumpfsaurier', 'Ein Zauber. Jetzt: Unterbrechen!'); await A.warte(500);
+      // Störschlag: Erfolgschance im Spiel 70 % für diese Figur (reactDo); Zufall fest auf ein mögliches Ergebnis (Erfolg)
+      await A.p.evaluate(() => { T.rand([], .3); document.querySelector('#react [data-a=intr]').click(); });
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Unterbrochen/.test(t)), null, { timeout: 6000, polling: 30 });
+      await A.sag(null, 'Unterbrochen. Die Giftwolke misslingt.'); await A.kampf(1800);
+      await A.pause();
+      // Wartezeit bis zum zweiten Spezialangriff herausschneiden
+      // währenddessen Lebenspunkte hochhalten (statt Trank-Pause im Schnitt), damit nach dem Schnitt kein Sprung in der Anzeige zu sehen ist
+      await A.p.waitForFunction(() => { __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; return /Säurestrahl/.test(document.querySelector('#tele').textContent || ''); }, null, { timeout: 25000, polling: 30 });
+      await A.p.evaluate(() => { __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); }); await A.schlag();   // Schlag aktualisiert die Anzeige
+      await A.sag(null, 'Säurestrahl ist Wucht. Jetzt: Abwehr!'); await A.warte(300); await A.start(); await A.warte(900);
+      await A.p.evaluate(() => document.querySelector('#react [data-a=guard]').click());
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Abgewehrt/.test(t)), null, { timeout: 8000, polling: 30 });
+      await A.sag(null, 'Abgewehrt. Der Kampf geht weiter.'); await A.kampf(1800);
+      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2300);
     } },
   // 011 Kreatur der Woche #1: Waldigel (MOBS.igel: friedlich, ab 'dorn', hab 'wg', Beute Fell 40 %)
   igel: { id: '011', datei: '011_reel_kreatur_waldigel.mp4', vorschau: 1.2, kicker: 'Kreatur der Woche #1', folge: 'Folge für<br>Kreatur #2', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
