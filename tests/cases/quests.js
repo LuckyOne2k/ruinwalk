@@ -280,9 +280,20 @@ module.exports={
   await p.evaluate(()=>{__RW.SY.st='conflict';});let t=await sheet(p);
   eq([await p.evaluate(()=>document.querySelector('[data-a="qsdone"]').disabled),t.includes('Erst möglich, wenn dein Spielstand gespeichert ist.')],[true,true]);
   await p.evaluate(()=>__RW.hud());eq(await p.evaluate(()=>document.querySelector('#qb').style.display),'none');
+  // Hintergrund-Aktualisierung (QS.busy ohne Abschluss): Knopf gesperrt, aber kein „Wird abgeschlossen …“ (Praxistest 14.12.2026)
   await p.evaluate(()=>{__RW.SY.st='ok';__RW.QS.busy=true;});t=await sheet(p);
-  eq([t.includes('Wird abgeschlossen …'),t.includes('Erst möglich')],[true,false]);await p.evaluate(()=>{__RW.QS.busy=false;});
-  await p.evaluate(()=>__RW.qsComplete('tg:jagd','d:2026-12-08'));await until(async()=>(await state(p)).qrid,'gebucht');await qsOk(p);
+  eq([t.includes('Wird abgeschlossen …'),t.includes('Abschließen: 70 XP'),await p.evaluate(()=>document.querySelector('[data-a="qsdone"]').disabled),t.includes('Erst möglich')],[false,true,true,false]);
+  await p.evaluate(()=>{__RW.QS.busy=false;});
+  // echter Abschluss: Antwort des Servers zurückhalten – nur die angetippte Quest zeigt „Wird abgeschlossen …“, solange der Aufruf läuft
+  let los;const halt=new Promise(r=>{los=r;});
+  await p.route('**/rest/v1/rpc/quest_complete',async r=>{await halt;await r.fallback();});
+  await sheet(p);await p.evaluate(()=>document.querySelector('#shB [data-a="qsdone"][data-k="tg:jagd"]').dispatchEvent(new MouseEvent('click',{bubbles:true})));
+  await until(()=>p.evaluate(()=>__RW.QS.ab==='tg:jagd|d:2026-12-08'),'Abschluss läuft');
+  const laeuft=await p.evaluate(()=>[...document.querySelectorAll('#shB [data-a="qsdone"]')].map(b=>[b.dataset.k,b.textContent.includes('Wird abgeschlossen …'),b.disabled]));
+  eq(laeuft.filter(x=>x[1]).map(x=>x[0]),['tg:jagd'],'Text nur bei der laufenden Quest');eq(laeuft.every(x=>x[2]),true,'alle Knöpfe gesperrt, solange der Abschluss läuft');
+  los();await until(async()=>(await state(p)).qrid,'gebucht');await qsOk(p);
+  eq([await p.evaluate(()=>__RW.QS.ab),(await sheet(p)).includes('Wird abgeschlossen …')],['',false],'nach dem Abschluss kein Text mehr');
+  await p.unroute('**/rest/v1/rpc/quest_complete');
   t=await sheet(p);const tag=t.slice(t.indexOf('Tagesquests'),t.indexOf('Wochenquests'));
   eq([tag.indexOf('Holz fürs Lager')<tag.indexOf('✓ Jagdtag'),tag.includes('Belohnung erhalten: 70 XP')],[true,true]);
   eq(p.errors,[]);await p.context().close();},
