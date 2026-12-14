@@ -4,15 +4,15 @@ titel: Reel – Gebietsboss #2 Sumpfsaurier (Giftwolke unterbrechen, Säurestrah
 kanal: instagram
 format: reel
 geplant_fuer: Mo 14.12.2026, 17:35 (Reel-Tag Mo, Serie Gebietsboss, 13_beitragsmix_serien.md)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/038_reel_gebietsboss_sumpfsaurier.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/038_reel_gebietsboss_sumpfsaurier_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-14 17:38 MEZ (16:38:40 UTC, autonom, instagram-reel:17981958951156705)
+link: https://www.instagram.com/reel/Dg75owgBmXu/
 ---
 
 ## Ziel

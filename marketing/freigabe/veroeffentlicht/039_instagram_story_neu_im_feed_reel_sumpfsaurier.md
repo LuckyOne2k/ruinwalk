@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Reel 038 (Gebietsboss #2 Sumpfsaurier)
 kanal: instagram
 format: story
 geplant_fuer: Mo 14.12.2026, direkt nach Reel 038 (Rhythmus Mo: „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/039_story_neu_im_feed_reel_sumpfsaurier.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-14 17:38 MEZ (16:38:55 UTC, autonom, instagram-story:18121723813817386)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18121723813817386)
 ---
 
 ## Ziel
