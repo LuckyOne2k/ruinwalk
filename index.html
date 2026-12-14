@@ -843,7 +843,7 @@ function newCid(){try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const QID_RE=/^[a-z0-9_:.|-]{1,80}$/,QID_MAX=1000;   // Quest-Kennungen in qdone/qready
 const QR_RE=/^[a-z0-9_:.|-]{1,160}$/,QR_MAX=1000;   // angewandte Quest-Gutschriften (rid = quest_key|inst_key, Paket 3c)
-const QS={st:'aus',d:null,at:0,defs:{},dt:0,busy:false,t:0,akt:'',stop:0,wait:false,html:''};   // Tages-/Wochenquests vom Server (nur Laufzeit, nie gespeichert)
+const QS={st:'aus',d:null,at:0,defs:{},dt:0,busy:false,t:0,akt:'',stop:0,wait:false,html:'',ab:''};   // Tages-/Wochenquests vom Server (nur Laufzeit, nie gespeichert); ab = quest_key|inst_key des gerade laufenden Abschlusses
 const QS_T=Object.assign({BOOT:1500,AFTER:20000,IVL:300000,OFF:60000,MIN:10000,STOP:1800000},window.__RW_TEST&&window.__RW_QST||{});   // Tests: kurze Zeiten
 const numIn=(v,d,lo,hi)=>{v=+v;return isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 /* Macht aus beliebigem (auch beschädigtem oder altem) JSON einen gültigen Spielstand. Unbrauchbare Einträge fallen weg, der Rest bleibt erhalten. */
@@ -1861,7 +1861,7 @@ async function qsSync(force){
   }finally{QS.busy=false;qsShow();}}
 async function qsComplete(k,inst){
   if(QS.busy||!qsApplyOk()||typeof k!=='string'||typeof inst!=='string')return;
-  const id=ACTIVE.id;QS.busy=true;qsShow();let again=true;
+  const id=ACTIVE.id;QS.busy=true;QS.ab=k+'|'+inst;qsShow();let again=true;
   try{
     const r=await qsRpc('quest_complete',{p_character:id,p_quest_key:k,p_inst_key:inst});
     if(r.ok&&isObj(r.j)){
@@ -1872,7 +1872,7 @@ async function qsComplete(k,inst){
       if(q==='quest_not_ready')toast('Noch nicht bestätigt – dein Fortschritt zählt, sobald er gespeichert ist.');
       else if(q==='net'){toast('Keine Verbindung – versuch es gleich noch einmal.');again=false;}
       else if(q==='fehlt'||q==='auth'){qsFail(r);again=false;}}
-  }finally{QS.busy=false;}
+  }finally{QS.busy=false;QS.ab='';}
   if(again)await qsSync(true);else qsShow();}
 /* Sekundentakt: beim Start, nach erfolgreichem Speichern (solange Quests offen sind oder auf das bestätigte Level gewartet wird), nach Fehlern nach 1 min, sonst alle 5 min */
 function qsTick(){
@@ -1920,7 +1920,7 @@ function qsHTML(){
       h+='<div class="q'+(ok?' act2':'')+'"><b>'+(ok?'🎉 ':'')+title+'</b>'+(desc?'<div style="font-size:13px;margin:3px 0">'+escH(desc)+'</div>':'')
         +qsProg(d,q).map(([k,v,n])=>'<div>'+(v>=n?'✅':'⬜')+' '+escH(qsLabel(def,k))+' '+v+'/'+n+'</div>').join('')
         +(ok?'<button class="btn" style="min-height:44px" data-a="qsdone" data-k="'+escH(q.quest_key)+'" data-i="'+escH(q.inst_key)+'"'+(can?'':' disabled')+'>'
-              +(QS.busy?'⏳ Wird abgeschlossen …':'🎁 Abschließen'+(rt?': '+escH(rt):''))+'</button>'+(qsApplyOk()?'':note('Erst möglich, wenn dein Spielstand gespeichert ist.'))
+              +(QS.ab===q.quest_key+'|'+q.inst_key?'⏳ Wird abgeschlossen …':'🎁 Abschließen'+(rt?': '+escH(rt):''))+'</button>'+(qsApplyOk()?'':note('Erst möglich, wenn dein Spielstand gespeichert ist.'))
              :(rt?'<small>Belohnung: '+escH(rt)+'</small>':''))+'</div>';}}
   if(!h)h=QS.wait?note('Tages- und Wochenquests starten, sobald dein Fortschritt in der Cloud gespeichert ist.'):'';
   else h+=note('Fortschritt zählt, sobald er in der Cloud gespeichert ist.');
