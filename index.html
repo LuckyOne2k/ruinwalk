@@ -963,15 +963,31 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const add=(k,n)=>{S.inv[k]=(S.inv[k]||0)+n;};
 const have=k=>S.inv[k]||0;
 const findTool=t=>S.tools.find(x=>x.type===t&&x.dur>0);
+/* XP-Kurve V2 (Entscheidung Pascal 14.12.2026, docs/balancing/XP_KURVE.md): Bedarf für Level L → L+1.
+   Einstieg L1–4 = 30/50/70/90, ab L5: 40·L + 4·L·max(0, L−7). */
+const XP_NEED_LOW=[30,30,50,70,90];
+function xpNeed(L){L=Math.floor(+L)||1;return L<5?XP_NEED_LOW[Math.max(1,L)]:40*L+4*L*Math.max(0,L-7);}
+/* Level-Schleife: steigt auf, solange xp ≥ Bedarf (volle Heilung je Aufstieg); liefert die erreichten Level */
+function lvUp(){
+  const ups=[];
+  while(S.lv<LV_CAP&&S.xp>=xpNeed(S.lv)){S.xp-=xpNeed(S.lv);S.lv++;S.hp=maxHP();ups.push(S.lv);}
+  if(S.lv>=LV_CAP)S.xp=0;
+  return ups;
+}
+function lvMsg(lv){let msg='⭐ Level '+lv+' erreicht!';
+  if(lv===CLASS_LV&&S.cls==='wanderer')msg+=' Du kannst jetzt eine Klasse wählen (Charakter)!';
+  const ns=(C0().sk||[]).find(k=>k.lv===lv);if(ns)msg+=' Neue Fähigkeit: '+ns.n+'!';
+  return msg;}
 function addXP(n){
   if(S.lv>=LV_CAP){S.xp=0;return;}
   S.xp+=n;
-  while(S.lv<LV_CAP&&S.xp>=S.lv*40){S.xp-=S.lv*40;S.lv++;S.hp=maxHP();let msg='⭐ Level '+S.lv+' erreicht!';
-    if(S.lv===CLASS_LV&&S.cls==='wanderer')msg+=' Du kannst jetzt eine Klasse wählen (Charakter)!';
-    const ns=(C0().sk||[]).find(k=>k.lv===S.lv);if(ns)msg+=' Neue Fähigkeit: '+ns.n+'!';
-    toast(msg);}
-  if(S.lv>=LV_CAP)S.xp=0;
+  for(const l of lvUp())toast(lvMsg(l));
 }
+/* Alte Spielstände (Kurve V1, Bedarf 40·L): Level und XP bleiben, wie sie sind. Weil der Einstieg L1–4 jetzt weniger braucht,
+   kann xp ≥ Bedarf sein → einmal dieselbe Level-Schleife wie addXP, mit genau einer Meldung beim Start statt einer pro Level.
+   Idempotent (danach gilt xp < Bedarf), daher kein Migrationsmarker nötig. */
+{const ups=lvUp();if(ups.length){const l=ups[ups.length-1];
+  loadNote.push('⭐ Die Erfahrungskurve wurde angepasst – Level '+l+' erreicht!'+(S.lv>=CLASS_LV&&S.cls==='wanderer'?' Du kannst jetzt eine Klasse wählen (Charakter)!':''));}}
 let psn=null,myStun=0,myStunK='',stunId=null;   // Gift (Schaden/s, Restzeit) und Betäubung durch Monster (nicht gespeichert)
 function regen(dt){
   if(!(dt>0))return;
@@ -1637,7 +1653,7 @@ function faint(m,e){
     lines.push('Anfängerschutz: Als Wanderer bleibst du ohne Strafe.');
   }else{
     const hard=m.tier==='elite'||m.tier==='boss'||m.tier==='area';
-    const need=S.lv*40,lost=Math.min(S.xp,Math.round(need*(hard?.10:.05)));
+    const need=40*S.lv,lost=Math.min(S.xp,Math.round(need*(hard?.10:.05)));   // bewusst alte Basis 40·L, nicht xpNeed (Pascal 14.12.2026): Verlust in absoluten XP unverändert
     S.xp-=lost;lines.push('−'+lost+' Erfahrung');
     if(hard){
       let n=0;for(const t of S.tools){const nd=Math.max(1,Math.floor(t.dur*.8));if(nd<t.dur){t.dur=nd;n++;}}
@@ -2078,7 +2094,7 @@ function openSheet(s){
     }
   }
   if(s==='char'){
-    const need=S.lv*40;
+    const need=xpNeed(S.lv);
     const pd=k=>{const sl0=SLOTS.find(x=>x[0]===k),g=gearOf(S.eq[k]);if(k==='nebenhand'&&!oK())return '<button class="pd p-nebenhand em" disabled aria-label="Zweihandwaffe: keine Nebenhand"><span class="pc" style="opacity:.35"><span class="pi">🔒</span></span><small>Zweihand</small></button>';return '<button class="pd p-'+k+(g?'':' em')+'" data-a="gearopen" data-slot="'+k+'" aria-label="'+sl0[1]+(g?': '+getBase(g.b).n:' leer')+'"><span class="pc"'+(g?' style="border-color:'+gC(g)+';box-shadow:0 0 12px '+gC(g)+'66"':'')+'><span class="pi">'+(g?getBase(g.b).i:(k==='waffe'&&WIC[wK()]?WIC[wK()]:k==='nebenhand'&&WIC[oK()]?WIC[oK()]:SLOTIC[k]))+'</span>'+(g&&g.p?'<i class="pp" style="background:'+gC(g)+'">+'+g.p+'</i>':'')+'</span><small>'+sl0[1]+'</small></button>';};
     const tile=(n,v,sm,hot)=>'<div class="st"><small>'+n+'</small><b style="'+(sm?'font-size:15px;':'')+(hot?'color:var(--acc)':'')+'">'+v+'</b></div>';
     h+='<div style="font-size:12px;letter-spacing:.14em;color:var(--acc);font-weight:800;text-transform:uppercase;margin:2px 0 8px">'+C0().n+(S.lv>=LV_CAP?' · Höchststufe':' · Erfahrung '+Math.floor(S.xp)+' / '+need)+'</div>'
@@ -3280,7 +3296,7 @@ if(window.__RW_TEST)window.__RW={get S(){return S;},set S(v){S=v;},get sel(){ret
   get psn(){return psn;},set psn(v){psn=v;},get gpsLost(){return gpsLost;},set gpsLost(v){gpsLost=v;},
   KEY,SLOT,ACTIVE,AUTH,tlBeat,tlRead,tlKey,TAB,acCopies,acMove,lockGate,acConflictOpen,acConflictKeep,acConflictLoad,acLogoutAsk,acOpenChanges,SY,syncPush,syncTick,syncFlush,syncAdopt,syncStatus,syKey,syncHash,cloudState,cloudStartPlan,cloudCacheReplace,acPlay,acCreateCloud,cloudKey,cloudMetaKey,readMeta,writeMeta,cloudCachePut,cloudCaches,switchCloud,CLOUD_ID_RE,createChar,save,sanitize,def,regen,pruneCd,toast,getBase,gearOf,addGear,equip,canEquip,fixEq,fixGear,upgradeGear,craftGear,craft,addXP,maxHP,defense,atk,critCh,gVal,gSell,gStats,SB,
   strike,shoot,monsterHit,faint,setPos,countWalk,select,refreshWorld,cellEnts,areaEnts,usePotion,useItem,rollGear,rollPathSet,rollSet,have,add,claimQuest,checkQuests,QS,qsSync,qsComplete,qsBook,qsTick,qsOn,qsHTML,kbInc,cnt,giveReward,rewardText,qGoals,qVal,readyQuests,earn,hud,openSheet,
-  ents,roam,eng,SETS,SETD,PATHS,MOBS,GR,RECIPES,QUESTS,ITEMS,NODES,SELL,BUY,ABIL,CW,TIERS,COIN,HAB,CLASSES,SSLOTS,ARM,ATYPES,ARMT,SECRET,UPQ,effClass,UPCOST,UPFEE,UPMAX,UP_LV,LV_CAP,QM,QN,
+  ents,roam,eng,SETS,SETD,PATHS,MOBS,GR,RECIPES,QUESTS,ITEMS,NODES,SELL,BUY,ABIL,CW,TIERS,COIN,HAB,CLASSES,SSLOTS,ARM,ATYPES,ARMT,SECRET,UPQ,effClass,UPCOST,UPFEE,UPMAX,UP_LV,LV_CAP,xpNeed,QM,QN,
   wK,oK,enc,gBuyPrice,rollQ,DROPQ,RDROPQ,DROPT,DROPCH,RDROPCH,pickMob,hash,mulberry,dist,DLAT,DLON,RANGE,gpsWatch,setLastFix:v=>{lastFix=v;},setWatch:v=>{watchId=v;},setWatchStart:v=>{watchStart=v;lastRestart=v;},get watchId(){return watchId;},get gpsDenied(){return gpsDenied;},get lastRestart(){return lastRestart;},onPos,onErr,startGPS,roamTick,
   cellCache,pickType,worldBand,effBand,mobOf,setHome,homeCap,regDist,posReg,homeMove,homeWait,BAND_MIN,BAND_LV,BSC,zoneUI,tutMaybe,get lastGps(){return lastGps;},set lastGps(v){lastGps=v;},set lastFixT(v){lastFix=v;},
   playerFx,mobFx,FX,fxUI,get stunId(){return stunId;},set stunId(v){stunId=v;},get myStun(){return myStun;},set myStun(v){myStun=v;},set myStunK(v){myStunK=v;},

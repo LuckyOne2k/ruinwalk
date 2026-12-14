@@ -6,6 +6,8 @@
 // Stufengrenze, QS-18 quest_complete ∥ delete_account/delete_character/Mehrzeilen-DELETE, QS-19 Mischlast, QS-20 Katalogvergleich, lock_timeout und Vorprüfungen Q3.
 // Paket 3d (docs/QUEST_PAKET3D_BERICHT.md): QS-21 save_character mit rid-Liste (Abgleich offen <-> im_spielstand) ∥ quest_complete, beide Reihenfolgen und
 // Mischlast; QS-22 Katalogvergleich Q4 (Q1 -> Q4 in QS-10/14), lock_timeout und Vorprüfungen von Migration/Rollback Q4, rollback_q3 verweigert bei Q4.
+// Q5 (docs/QUEST_Q5_LEVELKURVE.md): QS-23 Levelbremse nach XP-Kurve v2 – Katalogvergleich Q4 + Q5 = schema.sql (in QS-10), lock_timeout, Vorprüfungen
+// (md5 der Ausgangs-/Zielfassung) von Migration/Rollback Q5, Wirkung auf das bestätigte Level, rollback_q4 verweigert bei Q5.
 // Lokales PostgreSQL mit Attrappe der Supabase-Rollen (prod-env.mjs: schema.sql + rwi 01–05). NICHT ECHT: kein GoTrue, kein PostgREST.
 // Haltepunkte nur in der Testdatenbank (Schema testhook): eine Sitzung hält ihre Sperren an einem Tor, bis der Test es öffnet.
 import { setup, counter, STUB, SCHEMA } from './prod-env.mjs';
@@ -312,6 +314,7 @@ const MIG = readFileSync(join(ROOT, 'supabase/migration_q1_quest_grundlage.sql')
 const MIG2 = readFileSync(join(ROOT, 'supabase/migration_q2_quest_bestaetigung.sql'), 'utf8'), RB2 = readFileSync(join(ROOT, 'supabase/rollback_q2_quest_bestaetigung.sql'), 'utf8');
 const MIG3 = readFileSync(join(ROOT, 'supabase/migration_q3_quest_abschluss.sql'), 'utf8'), RB3 = readFileSync(join(ROOT, 'supabase/rollback_q3_quest_abschluss.sql'), 'utf8');
 const MIG4 = readFileSync(join(ROOT, 'supabase/migration_q4_quest_abgleich.sql'), 'utf8'), RB4 = readFileSync(join(ROOT, 'supabase/rollback_q4_quest_abgleich.sql'), 'utf8');
+const MIG5 = readFileSync(join(ROOT, 'supabase/migration_q5_level_kurve.sql'), 'utf8'), RB5 = readFileSync(join(ROOT, 'supabase/rollback_q5_level_kurve.sql'), 'utf8');
 const MIGB4 = readFileSync(join(ROOT, 'supabase/migration_b4_speichern_reihenfolge.sql'), 'utf8'), RBB4 = readFileSync(join(ROOT, 'supabase/rollback_b4_speichern_reihenfolge.sql'), 'utf8');
 // Q2-Anteile außerhalb des Quest-Blocks in schema.sql (Aufruf in save_character, Rechte, Kommentar): fallen für den Stand vor Q2 weg
 // Q3-Anteile außerhalb des Quest-Blocks in schema.sql (Rechte der beiden RPCs): fallen für die Stände vor Q3 weg
@@ -321,8 +324,17 @@ const Q2ZEILE = (l) => /^\s*perform public\.quest_nach_speichern\(/.test(l) || /
 // nicht aus rollback_q4), Paket-3d-Block (quest_qrid) entfernt. Alle früheren Stände bauen darauf auf.
 const fnText = (t, name) => { const k = `create or replace function public.${name}(`, a = t.indexOf(k), b = t.indexOf('\nend $$;\n', a);
   if (a < 0 || b < 0 || t.indexOf(k, a + 1) >= 0) throw new Error(`Funktion ${name} nicht eindeutig`); return t.slice(a, b + '\nend $$;\n'.length); };
+// Reine SQL-Funktion (endet mit „$$;“ statt „end $$;“), z. B. quest_level_sekunden
+const fnSqlText = (t, name) => { const k = `create or replace function public.${name}(`, a = t.indexOf(k), b = t.indexOf('\n$$;\n', a);
+  if (a < 0 || b < 0 || t.indexOf(k, a + 1) >= 0) throw new Error(`Funktion ${name} nicht eindeutig`); return t.slice(a, b + '\n$$;\n'.length); };
+// Stand nach Q4 (vor Q5) aus schema.sql: quest_level_sekunden wörtlich aus migration_q2 (unabhängige Quelle, nicht aus rollback_q5).
+const q4Schema = () => {
+  const s = SCHEMA.replace(fnSqlText(SCHEMA, 'quest_level_sekunden'), () => fnSqlText(MIG2, 'quest_level_sekunden'));
+  if (s === SCHEMA || /greatest\(p_level - 7, 0\)/.test(s)) throw new Error('Q5-Reste im Q4-Stand');
+  return s; };
+const Q4S = q4Schema();
 const q3Schema = () => {
-  let s = SCHEMA;
+  let s = Q4S;
   for (const [name, quelle] of [['quest_state', MIG], ['quest_nach_speichern', MIG2]]) s = s.replace(fnText(s, name), () => fnText(quelle, name));
   const von = '------------------------------------------------------------------------------------------------\n-- Quests – Paket 3d', bis = '------------------------------------------------------------------------------------------------\n-- Rechte: erst alles entziehen';
   const a = s.indexOf(von), b = s.indexOf(bis, a + 1); if (a < 0 || b < 0 || s.indexOf(von, a + 1) >= 0) throw new Error('Q4-Block in schema.sql nicht eindeutig');
@@ -378,12 +390,12 @@ await scen('QS-10', async () => {
   for (const legacy of [false, true]) {
     // getrennte Cluster: Migrationsweg (altes Schema + Q1 + Q2 + Q3), schema.sql, Q1- und Q2-Stand aus schema.sql (die Attrappe legt globale Rollen an)
     const CA = await startCluster(PORT + (legacy ? 5 : 1)), CN = await startCluster(PORT + (legacy ? 6 : 2)), CQ = await startCluster(PORT + (legacy ? 7 : 3)), CQ2 = await startCluster(PORT + (legacy ? 8 : 4)),
-      CQ3 = await startCluster(PORT + (legacy ? 10 : 9));
+      CQ3 = await startCluster(PORT + (legacy ? 10 : 9)), CQ4 = await startCluster(PORT + (legacy ? 12 : 11));
     const run = async (C, s) => { const x = await C.psql(s); if (x.code) throw new Error(x.err.slice(0, 300)); return x.out; };
     const m = legacy ? 'legacy' : 'neu';
     try {
-      for (const C of [CA, CN, CQ, CQ2, CQ3]) await run(C, (legacy ? '\\set legacy 1\n' : '') + STUB);
-      await run(CN, SCHEMA); await run(CA, OLD); await run(CQ, Q1S); await run(CQ2, Q2S); await run(CQ3, Q3S);
+      for (const C of [CA, CN, CQ, CQ2, CQ3, CQ4]) await run(C, (legacy ? '\\set legacy 1\n' : '') + STUB);
+      await run(CN, SCHEMA); await run(CA, OLD); await run(CQ, Q1S); await run(CQ2, Q2S); await run(CQ3, Q3S); await run(CQ4, Q4S);
       const fpOld = await run(CA, FP);
       await run(CA, MIG); const fpQ1 = await run(CA, FP), fpQ1S = await run(CQ, FP);
       ok(fpQ1 === fpQ1S, `QS-10: ${m} – altes Schema + migration_q1 = schema.sql ohne Paket 3a (Tabellen, Spalten, Constraints, Indizes, Trigger, Policies, Funktionen, Rechte)`, `${fpQ1} / ${fpQ1S}`);
@@ -394,12 +406,19 @@ await scen('QS-10', async () => {
       await run(CA, MIG3); const fpQ3 = await run(CA, FP), fpQ3S = await run(CQ3, FP);
       ok(fpQ3 === fpQ3S, `QS-20: ${m} – altes Schema + migration_q1 + migration_q2 + migration_q3 = schema.sql ohne Paket 3d`, `${fpQ3} / ${fpQ3S}`);
       ok(fpQ3 !== fpNew, `QS-22: ${m} – der Q3-Stand unterscheidet sich von schema.sql (Paket 3d ändert den Katalog)`, '');
+      await run(CA, MIG4); const fpQ4 = await run(CA, FP), fpQ4S = await run(CQ4, FP);
+      ok(fpQ4 === fpQ4S, `QS-22: ${m} – altes Schema + migration_q1 + migration_q2 + migration_q3 + migration_q4 = schema.sql ohne Q5`, `${fpQ4} / ${fpQ4S}`);
+      ok(fpQ4 !== fpNew, `QS-23: ${m} – der Q4-Stand unterscheidet sich von schema.sql (Q5 ändert den Katalog)`, '');
+      await run(CA, MIG5);
+      ok((await run(CA, FP)) === fpNew, `QS-23: ${m} – altes Schema + migration_q1 … migration_q4 + migration_q5 = schema.sql`, '');
+      await run(CA, RB5);
+      ok((await run(CA, FP)) === fpQ4, `QS-23: ${m} – rollback_q5 stellt den Q4-Stand wieder her (quest_level_sekunden wörtlich Q2, Rechte unverändert)`, '');
+      await run(CA, MIG5);
+      ok((await run(CA, FP)) === fpNew, `QS-23: ${m} – migration_q5 lässt sich nach rollback_q5 erneut einspielen (= schema.sql)`, '');
+      await run(CA, RB5); await run(CA, RB4);
+      ok((await run(CA, FP)) === fpQ3, `QS-22: ${m} – rollback_q5 + rollback_q4 stellen den Q3-Stand wieder her (quest_state wörtlich Q1, quest_nach_speichern wörtlich Q2, ohne quest_qrid)`, '');
       await run(CA, MIG4);
-      ok((await run(CA, FP)) === fpNew, `QS-22: ${m} – altes Schema + migration_q1 + migration_q2 + migration_q3 + migration_q4 = schema.sql`, '');
-      await run(CA, RB4);
-      ok((await run(CA, FP)) === fpQ3, `QS-22: ${m} – rollback_q4 stellt den Q3-Stand wieder her (quest_state wörtlich Q1, quest_nach_speichern wörtlich Q2, ohne quest_qrid)`, '');
-      await run(CA, MIG4);
-      ok((await run(CA, FP)) === fpNew, `QS-22: ${m} – migration_q4 lässt sich nach rollback_q4 erneut einspielen (= schema.sql)`, '');
+      ok((await run(CA, FP)) === fpQ4, `QS-22: ${m} – migration_q4 lässt sich nach rollback_q4 erneut einspielen (= Q4-Stand)`, '');
       await run(CA, RB4); await run(CA, RB3);
       ok((await run(CA, FP)) === fpQ2, `QS-20: ${m} – rollback_q4 + rollback_q3 stellen den Q2-Stand wieder her (ohne Tabellenregel und Q3-Funktionen)`, '');
       await run(CA, MIG3);
@@ -409,8 +428,8 @@ await scen('QS-10', async () => {
       await run(CA, MIG2);
       ok((await run(CA, FP)) === fpQ2, `QS-14: ${m} – migration_q2 lässt sich nach rollback_q2 erneut einspielen (= Q2-Stand)`, '');
       await run(CA, RB2); await run(CA, RB); const fpBack = await run(CA, FP);
-      ok(fpBack === fpOld, `QS-10: ${m} – rollback_q4 + rollback_q3 + rollback_q2 + rollback_q1 stellen das alte Schema wieder her`, `${fpBack} / ${fpOld}`);
-    } finally { CA.stop(); CN.stop(); CQ.stop(); CQ2.stop(); CQ3.stop(); }
+      ok(fpBack === fpOld, `QS-10: ${m} – rollback_q5 + rollback_q4 + rollback_q3 + rollback_q2 + rollback_q1 stellen das alte Schema wieder her`, `${fpBack} / ${fpOld}`);
+    } finally { CA.stop(); CN.stop(); CQ.stop(); CQ2.stop(); CQ3.stop(); CQ4.stop(); }
   }
 });
 
@@ -668,6 +687,88 @@ await scen('QS-22', async () => {
     ok(r.code !== 0 && /Q4 ist nicht eingespielt/.test(r.err) && (await run(FP)) === fpQ3, 'QS-22: rollback_q4 ohne eingespieltes Q4 bricht ab, nichts geändert', (r.err || '').slice(0, 120));
     await run(RB3);
     ok((await run(FP)) === fpQ2, 'QS-22: nach rollback_q4 ist rollback_q3 wieder möglich (= Q2-Stand)', '');
+  } finally { C.stop(); }
+});
+
+// QS-23 (Q5, Levelkurve v2): Migration und Rollback Q5 – lock_timeout direkt nach begin, endet mit commit; Q5 ändert nur eine Funktion und läuft neben
+// offenen Lese-/Schreibtransaktionen durch; Vorprüfungen vor jeder Änderung (Q4 vorhanden, Q5 nicht doppelt, Ausgangsfassung per md5); Rollback Q5
+// prüft die Q5-Fassung per md5; rollback_q4 verweigert, solange Q5 eingespielt ist; bestätigte Level bleiben bei Migration und Rollback erhalten;
+// das neue Level-Budget wirkt beim nächsten Speichern (100 s Budget: Q2-Fassung -> Level 4, Q5-Fassung -> Level 5).
+await scen('QS-23', async () => {
+  for (const [n, txt] of [['Migration Q5', MIG5], ['Rollback Q5', RB5]]) {
+    const kopf = txt.split('\n').filter((l) => l.trim() && !l.startsWith('--'));
+    const m = /^set local lock_timeout = '(\d+)s';$/.exec(kopf[1] || '');
+    ok(kopf[0] === 'begin;' && m && +m[1] === 5 && kopf.filter((l) => /lock_timeout/.test(l)).length === 1 && !kopf.some((l) => /^set (session )?lock_timeout/i.test(l)) && kopf[kopf.length - 1] === 'commit;',
+       `QS-23: ${n} setzt direkt nach begin genau einmal „set local lock_timeout = '5s'“ und endet mit commit`, kopf.slice(0, 2).join(' | '));
+    const code = txt.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');   // nur Anweisungen (Kopfkommentar nennt „create or replace“)
+    const iVor = code.indexOf('do $pruef$'), iErst = Math.min(...['create or replace', 'alter table', 'lock table', 'create index', 'revoke', 'grant', 'drop '].map((w) => code.indexOf(w)).filter((x) => x >= 0));
+    ok(iVor > 0 && iVor < iErst, `QS-23: Vorprüfung steht in ${n} vor der ersten Änderung`, `${iVor} < ${iErst}`);
+  }
+  ok(fnSqlText(MIG5, 'quest_level_sekunden') === fnSqlText(SCHEMA, 'quest_level_sekunden') && fnSqlText(RB5, 'quest_level_sekunden') === fnSqlText(MIG2, 'quest_level_sekunden'),
+     'QS-23: migration_q5 enthält wörtlich die Fassung aus schema.sql, rollback_q5 wörtlich die Q2-Fassung aus migration_q2', '');
+  const C = await startCluster(PORT + 1);
+  const run = async (sql) => { const x = await C.psql(sql); if (x.code) throw new Error(x.err.slice(0, 300)); return x.out; };
+  const A = 'a2300000-0000-0000-0000-00000000005a', U = `set role authenticated; set request.jwt.claims = '{"sub":"${A}","role":"authenticated"}';`;
+  const MD5 = `select md5(prosrc) from pg_proc where oid = 'public.quest_level_sekunden(int)'::regprocedure`;
+  let nCh = 0;
+  // frischer Charakter mit bestätigtem Level 1 und 100 s Level-Budget; Speichern mit lv 50 -> bestätigtes Level nach der aktuellen Fassung
+  const probe = async () => { const ch = `c2300000-0000-0000-0000-0000000005${String(++nCh).padStart(2, '0')}`;
+    await run(`insert into public.characters(character_id,account_id,slot_number,character_name,character_data) values ('${ch}','${A}',1,'QS23_${nCh}','{}');
+      insert into public.character_confirmed(character_id,level,zaehler,zeit) values ('${ch}',1,'{}',jsonb_build_object('level', round(extract(epoch from clock_timestamp())::numeric - 100, 6)));`);
+    await run(`${U} select public.save_character('${ch}', (select version from public.characters where character_id = '${ch}'), '{"lv":50}');`);
+    const lv = await run(`select level from public.character_confirmed where character_id = '${ch}'`);
+    await run(`delete from public.characters where character_id = '${ch}'`); return lv; };
+  try {
+    await run(STUB); await run(altesSchema()); await run(MIG); await run(MIG2); await run(MIG3);
+    await run(`insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values ('${A}','qs23@test.de','{"username":"QS23"}',now());`);
+    const fpQ3 = await run(FP);
+    let r = await C.psql(MIG5);
+    ok(r.code !== 0 && /Q4 ist nicht eingespielt/.test(r.err) && (await run(FP)) === fpQ3, 'QS-23: ohne Q4 bricht migration_q5 mit „Q4 ist nicht eingespielt“ ab, nichts geändert', (r.err || '').slice(0, 120));
+    await run(MIG4); const fpQ4 = await run(FP);
+    ok((await run(MD5)) === 'a55bdf010751c7d5b46cebf9dad34bef', 'QS-23: Q4-Stand – quest_level_sekunden hat die in den Vorprüfungen erwartete Q2-md5', await run(MD5));
+    // Ausgangsfassung weicht ab (von Hand geändert): Abbruch, nichts geändert
+    await run(`create or replace function public.quest_level_sekunden(p_level int) returns numeric language sql immutable set search_path = public, pg_temp as $$ select 1::numeric $$;`);
+    const fpAnders = await run(FP); r = await C.psql(MIG5);
+    ok(r.code !== 0 && /weicht von der Q2-Fassung ab/.test(r.err) && (await run(FP)) === fpAnders, 'QS-23: quest_level_sekunden nicht in der Q2-Fassung – migration_q5 bricht ab (Rollback Q5 stellte sonst den falschen Stand her), nichts geändert', (r.err || '').slice(0, 140));
+    await run(fnSqlText(MIG2, 'quest_level_sekunden'));
+    ok((await run(FP)) === fpQ4, 'QS-23: (Testaufbau) quest_level_sekunden wieder in der Q2-Fassung = Q4-Stand', '');
+    ok((await probe()) === '4', 'QS-23: vor migration_q5 bestätigt Speichern nach 100 s Budget Level 4 (alte Kurve 16+32+48 s)', '');
+    // bestehendes bestätigtes Level bleibt beim Einspielen unverändert
+    await run(`insert into public.characters(character_id,account_id,slot_number,character_name,character_data) values ('c2300000-0000-0000-0000-000000000599','${A}',2,'QS23_alt','{}');
+      insert into public.character_confirmed(character_id,level,zaehler,zeit) values ('c2300000-0000-0000-0000-000000000599',30,'{"kills":5}','{"level":1000}');`);
+    const DATEN = `select level || '/' || zeit::text || '/' || zaehler::text from public.character_confirmed where character_id = 'c2300000-0000-0000-0000-000000000599'`;
+    const datenVor = await run(DATEN);
+    // Q5 läuft neben einer offenen Lesetransaktion auf character_confirmed und einer offenen Schreibtransaktion auf characters durch (nur eine Funktion)
+    const L = C.psql(`set application_name = 'QS23_LESER'; begin; lock table public.character_confirmed in access share mode; select pg_sleep(60); commit;`);
+    const Wr = C.psql(`set application_name = 'QS23_SCHREIBER'; begin; select 1 from public.characters where character_id = 'c2300000-0000-0000-0000-000000000599' for update; select pg_sleep(60); commit;`);
+    const t0 = Date.now(); while (+(await run(`select count(*) from pg_stat_activity where application_name in ('QS23_LESER','QS23_SCHREIBER') and state = 'active' and wait_event = 'PgSleep'`)) < 2) { if (Date.now() - t0 > 10000) throw new Error('Blocker nicht gesetzt'); await sleep(30); }
+    const t1 = Date.now(); const nach = await run(MIG5 + `\nshow lock_timeout;`); const dt = Date.now() - t1;
+    await run(`select pg_terminate_backend(pid) from pg_stat_activity where application_name in ('QS23_LESER','QS23_SCHREIBER')`); await Promise.all([L, Wr]);
+    const fpQ5 = await run(FP);
+    ok(dt < 3000 && nach.split('\n').pop() === '0' && (await run(`show lock_timeout`)) === '0' && (await run(MD5)) === 'c0fe0f58fe3ebab701f0e04b3f9850cd',
+       `QS-23: migration_q5 läuft neben offener Lese- (character_confirmed) und Schreibtransaktion (characters) in ${(dt / 1000).toFixed(1)} s durch; Q5-md5 wie in den Vorprüfungen; lock_timeout danach 0`, nach.split('\n').pop());
+    ok((await run(DATEN)) === datenVor, 'QS-23: migration_q5 ändert keine Daten (bestätigtes Level, Zeitbezüge, Zähler unverändert)', await run(DATEN));
+    ok((await run(`select has_function_privilege('anon','public.quest_level_sekunden(int)','execute')::text || '/' || has_function_privilege('authenticated','public.quest_level_sekunden(int)','execute')::text`)) === 'false/false',
+       'QS-23: nach migration_q5 ist quest_level_sekunden weiter für anon und authenticated nicht ausführbar', '');
+    ok((await probe()) === '5', 'QS-23: nach migration_q5 bestätigt Speichern nach 100 s Budget Level 5 (neue Kurve 12+20+28+36 s)', '');
+    r = await C.psql(MIG5);
+    ok(r.code !== 0 && /Q5 ist bereits eingespielt/.test(r.err) && (await run(FP)) === fpQ5, 'QS-23: migration_q5 ein zweites Mal – Vorprüfung bricht ab („bereits eingespielt“), nichts geändert', (r.err || '').slice(0, 120));
+    r = await C.psql(RB4);
+    ok(r.code !== 0 && /zuerst supabase\/rollback_q5/.test(r.err) && (await run(FP)) === fpQ5, 'QS-23: rollback_q4 verweigert, solange Q5 eingespielt ist, nichts geändert', (r.err || '').slice(0, 140));
+    // Rollback Q5 mit von Hand geänderter Fassung: Abbruch, nichts geändert
+    await run(`create or replace function public.quest_level_sekunden(p_level int) returns numeric language sql immutable set search_path = public, pg_temp as $$ select 2::numeric $$;`);
+    const fpAnders2 = await run(FP); r = await C.psql(RB5);
+    ok(r.code !== 0 && /weicht von der Q5-Fassung ab/.test(r.err) && (await run(FP)) === fpAnders2, 'QS-23: quest_level_sekunden nicht in der Q5-Fassung – rollback_q5 bricht ab, nichts geändert', (r.err || '').slice(0, 140));
+    await run(fnSqlText(MIG5, 'quest_level_sekunden'));
+    ok((await run(FP)) === fpQ5, 'QS-23: (Testaufbau) quest_level_sekunden wieder in der Q5-Fassung', '');
+    const nachRb = await run(RB5 + `\nshow lock_timeout;`);
+    ok(nachRb.split('\n').pop() === '0' && (await run(FP)) === fpQ4 && (await run(MD5)) === 'a55bdf010751c7d5b46cebf9dad34bef' && (await run(DATEN)) === datenVor,
+       'QS-23: rollback_q5 = Q4-Stand (Q2-md5), Daten unverändert; lock_timeout danach 0', nachRb.split('\n').pop());
+    ok((await probe()) === '4', 'QS-23: nach rollback_q5 gilt wieder die alte Kurve (100 s Budget -> Level 4)', '');
+    r = await C.psql(RB5);
+    ok(r.code !== 0 && /Q5 ist nicht eingespielt/.test(r.err) && (await run(FP)) === fpQ4, 'QS-23: rollback_q5 ohne eingespieltes Q5 bricht ab, nichts geändert', (r.err || '').slice(0, 120));
+    await run(RB4);
+    ok((await run(FP)) === fpQ3, 'QS-23: nach rollback_q5 ist rollback_q4 wieder möglich (= Q3-Stand)', '');
   } finally { C.stop(); }
 });
 

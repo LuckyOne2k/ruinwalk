@@ -194,6 +194,7 @@ Die Proben „Aufruf vor dem Update“ und „Sperre entfernt“ fallen nur stat
   - Vor Ranglisten oder Handel neu bewerten.
 - **mittel – E1** übernimmt beim ersten Speichern beliebige gültige Werte (< 10¹²). Für Quests wirkungslos (Differenz), für Ranglisten nicht.
 - **mittel – Level-Schutz wirkt nur ~1,6 h.** Level 1 → 50 kostet insgesamt ~5.800 s. Bei Charakteren, die älter als ~1,6 h sind, gibt der angesparte Puffer (höchstens 12 h) beim ersten Speichern sofort Level 50 frei. Test 21d hält das als bekanntes Risiko fest.
+  *Nachtrag 14.12.2026 (Q5, vorbereitet, nicht eingespielt):* Mit der XP-Kurve v2 kostet Level 1 → 50 insgesamt 18.365,63 s (~5,1 h); die Grenze bleibt bestehen (Summe < 12-h-Puffer). Details: `docs/QUEST_Q5_LEVELKURVE.md`.
 - **niedrig – `quest_audit` wächst** bei Dauer-Cheatern um höchstens 44 Einträge je Charakter und Stunde (43 Schlüssel + Level). Eine Aufbewahrungsregel fehlt; beim Löschen werden die Einträge per Kaskade entfernt.
 - **niedrig – `email_not_verified`** statt `version_conflict` bei gleichzeitiger Kontolöschung. Bestehendes Verhalten, verrät nichts Fremdes.
 - **behoben – Rollback Q1 nach Q2:** `save_character` hätte danach eine verwaiste Funktion aufgerufen, jedes Speichern wäre gescheitert. `rollback_q1` verweigert jetzt mit Vorprüfung.

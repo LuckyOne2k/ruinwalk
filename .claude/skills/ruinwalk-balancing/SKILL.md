@@ -13,7 +13,7 @@ node .claude/skills/ruinwalk-balancing/scripts/spieldaten-export.js /tmp/x     #
 Erzeugt `spieldaten.json` (MOBS, mobsByBand, BSC, ABIL, CLASSES, PATHS, ITEMS, NODES, RECIPES, SETS, TIERS, QUESTS, Spielerbasis je Level) und `monsterwerte.md`. Nur lesend, lädt das echte Spiel im Testmodus. Den Export nur committen, wenn er als Vergleichsstand gebraucht wird.
 
 ## 2. Bekannte Kernformeln (aus `index.html`, vor Änderungen nachprüfen)
-- Spieler: `maxHP = round((100 + 10·(lv−1)) · (1 + Klassen-hpb + Set-hpb)) + Ausrüstung`, `atk = 10 + 2·lv + Ausrüstung`. XP für nächstes Level = `lv · 40` (49.000 bis 50). Regeneration im Sekundentakt.
+- Spieler: `maxHP = round((100 + 10·(lv−1)) · (1 + Klassen-hpb + Set-hpb)) + Ausrüstung`, `atk = 10 + 2·lv + Ausrüstung`. XP für nächstes Level = `xpNeed(lv)`: Lv 1–4 = 30/50/70/90, ab Lv 5 `40·L + 4·L·max(0, L−7)` (Kurve V2, Pascal 14.12.2026; 176.464 bis 50, vorher `lv · 40` = 49.000). Ohnmacht-Verlust bewusst weiter 5 %/10 % von `40·lv`. Details: `docs/balancing/XP_KURVE.md`. Regeneration im Sekundentakt.
 - Monster skaliert per `mobOf(e)` mit `BSC.hp/dmg[tier][stufe−1]`, XP nach Zielstufe `BAND_LV`, Münzen × `BCOIN=[1,1.6,2.6,4,6]`. XP sinken, wenn Spieler > 6 Level über Monster (min. 25 %).
 - Pfadmodifikatoren `m:{hpb, def, dm, crit, heal}` je Stufe in `PATHS`, Fähigkeiten `sk:{en, cd, mult, …}`.
 - Bekannte Schwäche (Bestandsaufnahme): fester Monsterschaden vs. wachsendes Spielerleben – durch Phase A (Skalierung je Gebietsstufe) teilweise behoben.

@@ -1006,11 +1006,22 @@ update public.account_entitlements set status='refunded' where account_id='a2100
 select tap.is((select count(*) from jsonb_object_keys(public.quest_raten())),43::bigint,'Positivliste: 43 Schlüssel (kills, kt 5, nodes 6, col 25, crafted 5, walk)');
 select tap.ok(public.quest_raten() @> '{"kills":150,"kt.normal":150,"kt.rare":40,"kt.elite":15,"kt.boss":6,"kt.area":4,"nodes.erz":300,"col.stock":1500,"col.feder":1500,"col.drachenschuppe":200,"col.trank":200,"crafted.axt":300,"crafted.rune1":300,"walk":25000}'
               and not public.quest_raten() ?| array['night','faints','kb','col.fake','crafted.axt|schwer|x','level'],'Positivliste: Raten je Stunde wie vorgegeben, keine sonstigen Schlüssel');
-select tap.ok(public.quest_level_sekunden(1) = 16 and public.quest_level_sekunden(7) = 112 and public.quest_level_sekunden(8) = 72 and public.quest_level_sekunden(16) = 92.16
-              and round(public.quest_level_sekunden(26), 6) = round(26 * 144000 / 37000.0, 6) and public.quest_level_sekunden(37) < public.quest_level_sekunden(38) * 2 and public.quest_level_sekunden(38) = 136.8
-              and public.quest_level_sekunden(49) = 176.4 and public.quest_level_sekunden(50) is null and public.quest_level_sekunden(0) is null,
-              'Level-Kosten: L·40/XPH(Stufe von L) Stunden, XPH 9000/16000/25000/37000/40000, Stufengrenzen 1/8/16/26/38, ab 50 kein Schritt');
-select tap.ok((select sum(public.quest_level_sekunden(g)) from generate_series(1,49) g) between 5700 and 5900,'Level-Kosten: 1 -> 50 dauert insgesamt etwa 1,6 h (Level-Schutz wirkt nur kurz)');
+-- Q5 (XP-Kurve v2, Pascal 14.12.2026): need(L) = 30/50/70/90 für L 1–4, ab L 5 40·L + 4·L·max(0, L−7); Sekunden = need(L)·3600/XPH(Stufe von L)
+select tap.ok(public.quest_level_sekunden(1) = 12 and public.quest_level_sekunden(2) = 20 and public.quest_level_sekunden(3) = 28 and public.quest_level_sekunden(4) = 36
+              and public.quest_level_sekunden(5) = 80 and public.quest_level_sekunden(7) = 112 and public.quest_level_sekunden(8) = 79.2 and public.quest_level_sekunden(15) = 243
+              and public.quest_level_sekunden(16) = 175.104 and public.quest_level_sekunden(25) = 403.2 and round(public.quest_level_sekunden(26), 6) = round(3016 * 3600 / 37000.0, 6)
+              and public.quest_level_sekunden(37) = 576 and public.quest_level_sekunden(38) = 560.88 and public.quest_level_sekunden(49) = 917.28,
+              'Level-Kosten (Q5): need(L)/XPH(Stufe von L) Stunden – Einstieg 30/50/70/90, ab L 5 40·L + 4·L·max(0, L−7), XPH 9000/16000/25000/37000/40000, Stufengrenzen 1/8/16/26/38');
+select tap.ok(public.quest_level_sekunden(50) is null and public.quest_level_sekunden(0) is null and public.quest_level_sekunden(-1) is null
+              and public.quest_level_sekunden(51) is null and public.quest_level_sekunden(null) is null,
+              'Level-Kosten: außerhalb 1–49 (0, negativ, ab 50 = LV_CAP, null) kein Schritt (null)');
+select tap.is((select sum(round(public.quest_level_sekunden(g) * case public.quest_stufe(g) when 1 then 9000 when 2 then 16000 when 3 then 25000 when 4 then 37000 else 40000 end / 3600.0))
+                 from generate_series(1,49) g),176464::numeric,'Level-Kosten: zurückgerechneter XP-Bedarf 1 -> 50 = 176.464 XP (Client-Kurve v2 mit Einstieg)');
+select tap.ok((select bool_and(public.quest_level_sekunden(g) < public.quest_level_sekunden(g + 1)) from generate_series(1,48) g where public.quest_stufe(g) = public.quest_stufe(g + 1))
+              and (select bool_and(public.quest_level_sekunden(g) > public.quest_level_sekunden(g + 1)) from unnest(array[7,15,25,37]) g),
+              'Level-Kosten: innerhalb einer Gebietsstufe streng steigend, an den Stufengrenzen 7/15/25/37 -> nächste Stufe günstiger (Sägezahn)');
+select tap.is((select round(sum(public.quest_level_sekunden(g)), 6) from generate_series(1,49) g),18365.630270::numeric,
+              'Level-Kosten: 1 -> 50 dauert insgesamt 18.365,63 s (≈ 5,1 h; vorher 5.807 s), weiterhin unter dem 12-h-Puffer (bekannte Grenze)');
 select tap.ok(public.quest_clientwert('{"stats":{"walk":12.9}}','walk') = 12 and public.quest_clientwert('{"stats":{"kills":5.0}}','kills') = 5
               and public.quest_clientwert('{"stats":{"kills":5.5}}','kills') is null and public.quest_clientwert('{"stats":{"kills":-1}}','kills') is null
               and public.quest_clientwert('{"stats":{"kills":"5"}}','kills') is null and public.quest_clientwert('{"stats":{"kills":1e12}}','kills') is null
@@ -1103,16 +1114,16 @@ commit;
 
 -- 21d. Level-Bucket (F2)
 select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}') > 0,'Level: frischer Charakter speichert lv 50');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),4::smallint,'Level: 100 s nach Erstellung bestätigt bis Level 4 (16+32+48 s), nicht 50');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: 100 s nach Erstellung bestätigt bis Level 5 (12+20+28+36 s), nicht 50');
 select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),4::smallint,'Level: sofort erneut speichern bringt keinen Aufstieg');
-select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a2', 64);
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: sofort erneut speichern bringt keinen Aufstieg');
+select tap.as_admin(); select t21.vorspulen('c2100000-0000-0000-0000-0000000000a2', 80);
 select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000a2','level') = 1,'Level: großer Rückstand (> 1 h Levelzeit) wird protokolliert');
 select tap.as_user('a2100000-0000-0000-0000-0000000000a1');
 select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":50}');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: 64 s später genau ein Level mehr (Kosten L4 = 64 s)');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),6::smallint,'Level: 80 s später genau ein Level mehr (Kosten L5 = 80 s)');
 select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":2}');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),5::smallint,'Level: kleineres Clientlevel senkt das bestätigte Level nicht');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),6::smallint,'Level: kleineres Clientlevel senkt das bestätigte Level nicht');
 select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":5,"stats":{"kills":100000}}');
 select tap.as_admin();
 select tap.ok(t21.audit('c2100000-0000-0000-0000-0000000000a2','kills') = 1 and t21.audit('c2100000-0000-0000-0000-0000000000a2','level') = 1,
@@ -1124,9 +1135,9 @@ select t21.sp('c2100000-0000-0000-0000-0000000000a2','{"lv":"50"}');
 select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000a2'),50::smallint,'Level: nach 12 h Budget bis Level 50 (LV_CAP), nicht darüber');
 select tap.as_user('a2100000-0000-0000-0000-0000000000b2');
 select t21.sp('c2100000-0000-0000-0000-0000000000b1','{"lv":40,"stats":{"kills":3}}');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),40::smallint,'Level: alter Charakter (30 Tage) wird beim ersten Speichern bis Level 40 bestätigt (~70 min Levelzeit < 12-h-Puffer)');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),40::smallint,'Level: alter Charakter (30 Tage) wird beim ersten Speichern bis Level 40 bestätigt (~3 h Levelzeit < 12-h-Puffer)');
 select t21.sp('c2100000-0000-0000-0000-0000000000b1','{"lv":99999,"stats":{"kills":3}}');
-select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),50::smallint,'Level (bekanntes Risiko): beim alten Charakter reicht der restliche 12-h-Puffer bis Level 50 (Level-Schutz wirkt nur ~1,6 h)');
+select tap.is((select level from public.character_confirmed where character_id='c2100000-0000-0000-0000-0000000000b1'),50::smallint,'Level (bekanntes Risiko): beim alten Charakter reicht der restliche 12-h-Puffer bis Level 50 (Level-Schutz wirkt nur ~5,1 h)');
 
 -- 21e. Testmodus: nichts übernehmen, Zeitbezüge bleiben stehen
 select tap.ok(t21.sp('c2100000-0000-0000-0000-0000000000b2','{"lv":30,"test":true,"stats":{"kills":50}}') > 0,'Testmodus: Speichern gelingt');
