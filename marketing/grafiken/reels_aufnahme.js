@@ -199,6 +199,26 @@ const SZENEN = {
       await A.sag(null, 'Lebt im Wald und auf Wiese und Feld.'); await A.warte(2500);
       await A.schlag(); await A.sag(null, 'Beute: mit etwas Glück ein Fell.'); await A.warte(2100);
     } },
+  // 040 Kreatur der Woche #2: Goblin (MOBS.goblin: aggressiv, ab 'dieb', hab 'fr', Beute Fell 67 %, Eisenerz 20 %; monsterHit: Diebstahl 35 %, ca. 6 % der Münzen, dann Flucht)
+  goblin: { id: '040', datei: '040_reel_kreatur_goblin.mp4', vorschau: 0.5, kicker: 'Kreatur der Woche #2', folge: 'Folge für<br>Kreatur #3', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
+    seed: { lv: 3, cls: 'wanderer', xp: 0, cu: 2500, test: true, hp: 80, en: 100, inv: {} },
+    async lauf(A) {
+      const ok = await A.p.evaluate(() => { const R = __RW; const id = T.place('goblin'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00010, e.lon + 0.00004, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.select(id);
+        T.rand([], .99); return true; });   // erst kein Diebstahl, kein kritischer Treffer (echtes mögliches Ergebnis)
+      if (!ok) throw new Error('kein Goblin gefunden');
+      // Hook ab Bild 1: Goblin groß (Sprite m_goblin) + „Der Goblin klaut deine Münzen.“ (5 Wörter), dazu sofort der erste Schuss
+      await A.zoom(19); await A.sag('', ''); await A.hook('/_sprites/m_goblin.png', 'Kreatur der Woche #2', 'Der Goblin klaut deine Münzen.'); await A.warte(500);
+      await A.start(); await A.schlag(); await A.warte(900); await A.schlag(); await A.warte(500);
+      await A.hook(null); await A.sag('Kreatur der Woche #2', 'Klein, grün und auf Münzen aus.'); await A.warte(1200);
+      await A.p.evaluate(() => document.querySelector('#card [data-a=info]').click());   // Details im Kampf einblenden (ⓘ)
+      await A.sag(null, 'Lebt zwischen Fels und Ruinen.'); await A.warte(2300);
+      await A.sag(null, 'Beute: Fell, mit Glück Eisenerz.'); await A.warte(2000);
+      // Diebstahl (35 % je Treffer im Spiel): Zufall fest auf ein mögliches Ergebnis (Diebstahl)
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; T.rand([], .3); });
+      await A.sag(null, 'Diebstahl: Er schnappt zu und flieht.');
+      await A.p.waitForFunction(() => __rwMeld.some(t => /stiehlt dir/.test(t)), null, { timeout: 8000, polling: 30 });
+      await A.warte(1300); await A.sag(null, 'Weg ist er. Deine Münzen auch.'); await A.warte(2000);
+    } },
   // 012 Levelaufstieg #1: Wanderer erreicht Level 5 und wählt eine Klasse (CLASS_LV = 5, PICK, CLASSES.bogen)
   level: { id: '012', datei: '012_reel_levelaufstieg_klasse.mp4', vorschau: 6.5, kicker: 'Levelaufstieg #1', folge: 'Folge für<br>Teil 2', weiter: 'Level 15:<br>die erste Pfadstufe.',
     seed: { lv: 4, cls: 'wanderer', xp: 155, cu: 60, test: true, hp: 90, en: 100, inv: {} },
