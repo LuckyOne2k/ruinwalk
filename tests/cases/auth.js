@@ -140,6 +140,8 @@ module.exports={
   const {p,st}=await mk(T);await login(p);await waitTxt(p,'Platz 3');await p.evaluate(()=>__RW.save());const before=await lsAll(p);
   st.failCreate=500;await p.evaluate(tap('acup',{slot:1}));await waitTxt(p,'abgelehnt');
   eq(await lsAll(p),before);eq(await p.evaluate(()=>localStorage.getItem('ruinwalk_cloudmap')),null);eq(st.chars.length,0);
+  // Nach der Ablehnung lädt das Spiel die Liste neu (acLoad); erst danach ist „In die Cloud kopieren“ wieder bedienbar (sonst Wettlauf, CI 14.12.2026)
+  await p.waitForFunction(()=>!document.querySelector('#acct').innerText.includes('Lade Cloud')&&!!document.querySelector('#acct [data-a="acup"][data-slot="1"]'),null,{timeout:5000});
   st.failCreate=0;st.offline=true;await p.evaluate(tap('acup',{slot:1}));await waitTxt(p,'nicht erreichbar');eq(await lsAll(p),before);eq(await p.evaluate(()=>localStorage.getItem('ruinwalk_cloudmap')),null);
   eq(p.errors,[]);await p.context().close();},
  'Upload: bleibt eine Bestätigung des Servers aus, wird der Charakter nicht als hochgeladen markiert':async(T,eq)=>{
