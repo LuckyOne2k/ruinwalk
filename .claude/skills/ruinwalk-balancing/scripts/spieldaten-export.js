@@ -25,7 +25,7 @@ const out = path.resolve(process.argv[2] || path.join(ROOT, 'docs/balancing/expo
       }
       const levels = [];
       const S0 = JSON.parse(JSON.stringify(R.S));
-      for (const lv of [1, 5, 10, 15, 20, 25, 30, 40, 50]) { R.S.lv = lv; levels.push({ lv, maxHP: R.maxHP(), atk: R.atk(), xpNext: lv * 40 }); }
+      for (const lv of [1, 5, 10, 15, 20, 25, 30, 40, 50]) { R.S.lv = lv; levels.push({ lv, maxHP: R.maxHP(), atk: R.atk(), xpNext: lv < R.LV_CAP ? R.xpNeed(lv) : 0 }); }
       R.S = S0;
       return {
         meta: { LV_CAP: R.LV_CAP, UP_LV: R.UP_LV, UPMAX: R.UPMAX, BAND_LV: R.BAND_LV },

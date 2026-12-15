@@ -66,7 +66,7 @@ end $$;
 -- Manifest in einer Zwischentabelle (nur in dieser Transaktion, verschwindet beim Ende). Neuerzeugung: node server/instance/tests/rollback-manifest.mjs;
 -- installation.mjs wird rot, solange das Manifest nicht zum installierten Stand passt.
 -- Umfang: rwi (18 Tabellen mit Spaltenfingerabdruck, 67 Funktionen mit Signatur und Fingerabdruck aus Sprache, Rückgabetyp, SECURITY, Volatilität, search_path,
--- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 68 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen; Quest Paket 3a: 5 Funktionen; Quest Paket 3b: 6 Funktionen; Quest Paket 3d: 1 Funktion, 2 geänderte Fingerabdrücke). Jede Abweichung (zusätzlich ODER
+-- Quelltext, dazu Trigger und eigene Indizes), public (16 Tabellen mit Spaltenfingerabdruck, 68 Funktionen mit Fingerabdruck; davon Quest Paket 2: 10 Tabellen, 18 Funktionen; Quest Paket 3a: 5 Funktionen; Quest Paket 3b: 6 Funktionen; Quest Paket 3d: 1 Funktion, 2 geänderte Fingerabdrücke; Q5 Levelkurve: 1 geänderter Fingerabdruck). Jede Abweichung (zusätzlich ODER
 -- verändert/ersetzt) bricht ab. Nicht abgedeckt: von Hand ergänzte Constraints, Kommentare, Standardwerte, ACLs, Eigentümer.
 create temp table rw_manifest(kind text not null, entry text not null) on commit drop;
 insert into rw_manifest(kind, entry) values
@@ -206,7 +206,7 @@ insert into rw_manifest(kind, entry) values
     ('pfn','quest_defs_guard()=56e4b5c818b39be8f5745b44bdf4e27c'),
     ('pfn','quest_inst_datum(p_inst text)=57f0cff5adc8ed9fcba2a9df803f7b17'),
     ('pfn','quest_inst_ok(p_key text, p_inst text)=f247df465f3e94da3757b5748b6c1328'),
-    ('pfn','quest_level_sekunden(p_level integer)=42636c2de4772d6bf5982b887e52fe66'),
+    ('pfn','quest_level_sekunden(p_level integer)=6af664e775732ba4108a60d67d148c44'),
     ('pfn','quest_menge(p_ziele jsonb, p_stufe integer)=3ebee3ec5481d3b877add84f937bdb3a'),
     ('pfn','quest_nach_speichern(p_id uuid, p_data jsonb)=a72fdc012d7ace6528579b2147b8569d'),
     ('pfn','quest_periode_datum(p_typ text, p_t timestamp with time zone)=ca384038a70e0c5070ded020923d5b5f'),

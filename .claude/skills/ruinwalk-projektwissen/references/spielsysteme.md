@@ -21,7 +21,7 @@ Legende: ✅ live im Spiel · 🟡 teilweise/Platzhalter · ❌ fehlt · 🧪 nu
 - ❌ Mehrspieler im Live-Spiel (`othersInFight()` = 0).
 
 ## Klassen, Stufen, Fähigkeiten
-- ✅ Stufe 1–50 (`LV_CAP`), XP je Stufe = Stufe × 40 (49.000 XP bis 50). Leben = 100 + 10 je Stufe.
+- ✅ Stufe 1–50 (`LV_CAP`), XP je Stufe = `xpNeed(L)`: L1–4 = 30/50/70/90, ab L5 `40·L + 4·L·max(0, L−7)` (Kurve V2, 14.12.2026; 176.464 XP bis 50, vorher Stufe × 40 = 49.000). Ohnmacht-Verlust weiter von `40·L`. Alte Stände mit XP ≥ neuem Bedarf steigen beim Laden einmal auf (`lvUp`). Quelle: `docs/balancing/XP_KURVE.md`. Leben = 100 + 10 je Stufe.
 - ✅ Wanderer (Stufe 1–4, Fähigkeiten Steinwurf, Durchatmen) → ab Stufe 5 eine von 4 Grundklassen:
   - **Krieger** (Wuchtschlag, Schildwall, Kampfgeist) – Pfade: Ritter→Paladin→Sonnenwächter (Tank mit Schild) · Berserker→Kriegsherr→Weltenbrecher (Schaden und Raserei) · Duellant→Klingentänzer→Phantomklinge (schnell und kritisch)
   - **Bogenschütze** (Zielschuss, Weitschuss, Pfeilhagel) – Pfade: Scharfschütze→Meisterschütze→Falkenauge (Reichweite und Krit) · Jäger→Bestienmeister→Herr der Wildnis (Tiergefährte) · Fallensteller→Schattenjäger→Nachtpirscher (Fallen und Kontrolle)

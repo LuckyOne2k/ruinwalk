@@ -13,6 +13,11 @@ begin
   if to_regprocedure('public.quest_qrid(jsonb)') is null then
     raise exception 'Rollback Q4: Q4 ist nicht eingespielt. Nichts geändert.';
   end if;
+  -- Ist Q5 (Levelkurve v2) eingespielt, zuerst supabase/rollback_q5_level_kurve.sql: Q5 setzt Q4 voraus (feste Reihenfolge der Rücknahmen).
+  -- Geprüft wird, dass quest_level_sekunden die Q2-Fassung ist (md5 des Funktionstexts); sonst wäre das Ergebnis nicht der Q3-Stand.
+  if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.quest_level_sekunden(int)')) is distinct from 'a55bdf010751c7d5b46cebf9dad34bef' then
+    raise exception 'Rollback Q4: Q5 ist eingespielt (quest_level_sekunden nicht in der Q2-Fassung) – zuerst supabase/rollback_q5_level_kurve.sql. Nichts geändert.';
+  end if;
 end $pruef$;
 -- zuerst quest_nach_speichern (Q2-Fassung, ruft quest_qrid nicht mehr auf), dann quest_state (Q1-Fassung), dann quest_qrid entfernen
 create or replace function public.quest_nach_speichern(p_id uuid, p_data jsonb) returns void

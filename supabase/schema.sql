@@ -880,11 +880,13 @@ create or replace function public.quest_raten() returns jsonb language sql immut
            "crafted.axt":300,"crafted.spitzhacke":300,"crafted.trank":300,"crafted.rune0":300,"crafted.rune1":300,
            "walk":25000}'::jsonb;
 $$;
--- Level-Bucket (F2): Sekunden für den Schritt L -> L+1 = L·40 XP / XPH(Gebietsstufe von L) Stunden; XPH 9000/16000/25000/37000/40000 je Stufe 1–5
--- (Stufengrenzen BAND_LO wie quest_stufe, XP je Level wie index.html: S.lv*40). Ab Level 50 (LV_CAP) kein weiterer Schritt (null).
+-- Level-Bucket (F2): Sekunden für den Schritt L -> L+1 = need(L) XP / XPH(Gebietsstufe von L) Stunden; XPH 9000/16000/25000/37000/40000 je Stufe 1–5
+-- (Stufengrenzen BAND_LO wie quest_stufe). need(L) wie die XP-Kurve v2 im Client (Pascal 14.12.2026): 30/50/70/90 für L 1–4, ab L 5
+-- 40·L + 4·L·max(0, L−7). Ab Level 50 (LV_CAP) kein weiterer Schritt (null). Stand Q5 (supabase/migration_q5_level_kurve.sql).
 create or replace function public.quest_level_sekunden(p_level int) returns numeric language sql immutable set search_path = public, pg_temp as $$
   select case when p_level between 1 and 49 then
-    p_level * 40 * 3600.0 / case public.quest_stufe(p_level) when 1 then 9000 when 2 then 16000 when 3 then 25000 when 4 then 37000 else 40000 end end;
+    case p_level when 1 then 30 when 2 then 50 when 3 then 70 when 4 then 90 else 40 * p_level + 4 * p_level * greatest(p_level - 7, 0) end
+    * 3600.0 / case public.quest_stufe(p_level) when 1 then 9000 when 2 then 16000 when 3 then 25000 when 4 then 37000 else 40000 end end;
 $$;
 -- Gültiger Clientwert eines Positivlisten-Schlüssels aus p_data.stats (Pfad = Schlüssel an '.' getrennt, z. B. col.stock -> stats.col.stock):
 -- nur JSON-Zahlen >= 0, ganzzahlig (walk: abgerundet, Meter als Kommazahl im Client), höchstens 12 Stellen. Sonst null (= verworfen). Wirft nie.
