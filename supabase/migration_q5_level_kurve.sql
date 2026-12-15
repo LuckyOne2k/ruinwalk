@@ -1,4 +1,4 @@
--- MIGRATION Q5 (NICHT ANGEWENDET, vorbereitet 14.12.2026): Levelbremse public.quest_level_sekunden an die XP-Kurve v2 des Clients angleichen
+-- MIGRATION Q5 (LIVE eingespielt am 15.12.2026, docs/QUEST_LIVEGANG.md §8; vorbereitet 14.12.2026): Levelbremse public.quest_level_sekunden an die XP-Kurve v2 des Clients angleichen
 -- (Entscheidung Pascal 14.12.2026; Prüfbericht docs/QUEST_Q5_LEVELKURVE.md).
 -- Nur nach ausdrücklicher Freigabe auf einem Projekt einspielen. Voraussetzungen (werden VOR jeder Änderung geprüft, sonst Abbruch ohne Änderung):
 --   * Q4 eingespielt (supabase/migration_q4_quest_abgleich.sql, damit auch Q3, Q2, Q1 und B4), Q5 noch nicht;

@@ -35,3 +35,9 @@ In umgekehrter Reihenfolge, nur nach Freigabe: Katalog (`delete … version = 1`
 - Dev: Rauchtest in einer zurückgerollten Transaktion (Charakter angelegt und gelöscht, unbekannter Charakter `not_found`, Protokolleintrag vorhanden).
 - Live: Vorprüfung auf die erwartete Fassung (Fingerabdruck `cef84b4d…`), keine aktiven Sitzungen. Danach Fingerabdruck live (474 Zeilen, md5 `c91151ba…`) **= frisches `schema.sql` + Katalog v1** (lokal, Modus mit automatischen Rechten). Produktion entspricht damit vollständig dem getesteten Stand von `main` (ohne `rwi`).
 - Rücknahme: `supabase/rollback_b2_loeschreihenfolge.sql`.
+
+## 8. Nachtrag Q5 Levelkurve (15.12.2026, Auftrag Pascal)
+- Q5 (`quest_level_sekunden` auf XP-Kurve V2, `docs/QUEST_Q5_LEVELKURVE.md`) zuerst auf Dev, dann live; Client-Kurve seit PR #26 (14./15.12.) live.
+- Dev: Vorprüfung bestanden, danach Prüfwert `c0fe0f58…`, Fingerabdruck `549785…` (474 Zeilen), Summe 1→50 = 18.365,63 s; Rauchtest in zurückgerollter Transaktion (Charakter anlegen, mit `lv 50` speichern → bestätigtes Level 1).
+- Live: vorher Fingerabdruck `c91151ba…`, Prüfwert `a55bdf01…`, keine aktiven Sitzungen; danach Prüfwert `c0fe0f58…`, Fingerabdruck `549785…` = Dev = lokaler Endstand (frisches `schema.sql` + Katalog v1), Summe 18.365,63 s.
+- Rücknahme: `supabase/rollback_q5_level_kurve.sql` (vor `rollback_q4…`).

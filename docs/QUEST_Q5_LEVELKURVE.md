@@ -73,3 +73,6 @@ Stichwerte (s): L1 12 · L4 36 · L5 80 · L7 112 · L8 79,2 · L15 243 · L16 1
 3. Dev: `psql -X -v ON_ERROR_STOP=1 -f supabase/migration_q5_level_kurve.sql` (Port 5432), danach md5 = `c0fe0f58…` und Fingerabdruck prüfen.
 4. Live: vorher md5 = `a55bdf01…` lesend prüfen, dann dieselbe Datei; danach md5, ACL (`postgres`, `service_role`) und Fingerabdruck = `549785…` (Legacy) prüfen; Advisors lesen; Testkonto speichern lassen. Ergebnis hier und in `docs/QUEST_LIVEGANG.md` nachtragen.
 5. Rücknahme bei Bedarf: `supabase/rollback_q5_level_kurve.sql` (Daten bleiben).
+
+## Livegang (15.12.2026)
+Auf Auftrag Pascal zuerst auf Dev, dann auf Produktion eingespielt; Prüfwerte und Fingerabdrücke wie erwartet (Details `docs/QUEST_LIVEGANG.md` §8).
