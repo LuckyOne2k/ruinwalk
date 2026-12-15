@@ -4,13 +4,13 @@ titel: Story – Frage an die Community: Kettengeist – Angriff oder Schutz? (z
 kanal: instagram
 format: story
 geplant_fuer: 2026-12-15, direkt nach 029 (Di, Rhythmus „Frage an die Community“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/041_story_frage_kettengeist.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-15 17:37 MEZ (16:37:16 UTC, autonom, instagram-story:17982983175174151)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17982983175174151)
 ---
 
 ## Ziel

@@ -4,13 +4,13 @@ titel: Einzelbild – Kreaturen: Der Kettengeist
 kanal: instagram
 format: post
 geplant_fuer: nächster freier Einzelbild-Tag (Di/Do/Fr) oder Ersatz an einem Reel-Tag, solange keine neuen Aufnahmen erlaubt sind
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/029_kreatur_kettengeist.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-15 17:37 MEZ (16:37:02 UTC, autonom, instagram:18164457676502687)
+link: https://www.instagram.com/p/Dg-eSIIF9EL/
 ---
 
 ## Ziel
