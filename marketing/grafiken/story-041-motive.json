@@ -1,0 +1,6 @@
+[
+  { "datei": "041_story_frage_kettengeist.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Kreaturen · Deine Meinung", "titel": "Angriff oder Schutz?",
+    "text": "Jeder Treffer des Kettengeists heilt ihn. Antworte mit A oder B unter dem neuen Beitrag.",
+    "optionen": ["Alles auf Angriff", "Lieber gut geschützt"] }
+]
