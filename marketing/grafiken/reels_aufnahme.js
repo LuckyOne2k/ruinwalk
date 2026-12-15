@@ -19,7 +19,10 @@ const FPS = 30, ENDE = 2.4, UEB = 0.4;
 
 // 1. Committeten Stand exportieren
 const ROOT = path.join(TMP, 'spiel'); fs.mkdirSync(ROOT);
-cp.execSync(`git archive HEAD index.html pxdom.js sprites.js sprites_chars.js sprites_figs.js sprites_gear.js sprites_items.js sprites_mobs.js sprites_skills.js figs items status assets tests | tar -x -C "${ROOT}"`, { cwd: REPO });
+// Stand wählbar: RW_REELS_STAND=<ref> (z. B. origin/main = Live-Stand, seit 14.12.2026 weicht der Arbeitszweig bei index.html ab); Standard HEAD
+const STAND = process.env.RW_REELS_STAND || 'HEAD';
+if (!/^[\w./-]+$/.test(STAND)) throw new Error('ungültiger Stand ' + STAND);
+cp.execSync(`git archive ${STAND} index.html pxdom.js sprites.js sprites_chars.js sprites_figs.js sprites_gear.js sprites_items.js sprites_mobs.js sprites_skills.js figs items status assets tests | tar -x -C "${ROOT}"`, { cwd: REPO });
 fs.cpSync(path.join(REPO, '.claude/skills/ruinwalk-grafik/fonts'), path.join(ROOT, '_fonts'), { recursive: true });
 fs.cpSync(path.join(REPO, 'marketing/grafiken/sprites'), path.join(ROOT, '_sprites'), { recursive: true });   // echte Monster-Sprites (sprites-export.js) für die Hook-Tafel
 let LF = process.env.LEAFLET_DIR;
@@ -218,6 +221,36 @@ const SZENEN = {
       await A.sag(null, 'Diebstahl: Er schnappt zu und flieht.');
       await A.p.waitForFunction(() => __rwMeld.some(t => /stiehlt dir/.test(t)), null, { timeout: 8000, polling: 30 });
       await A.warte(1300); await A.sag(null, 'Weg ist er. Deine Münzen auch.'); await A.warte(2000);
+    } },
+  // 042 Levelaufstieg #2: Bogenschütze erreicht Level 15 und wählt den Pfad Jäger (UP_LV[0]=15, UPQ[0] „Prüfung der Wege“, PATHS.jaeger.st[0] Jäger, Fähigkeit „Wolf, fass!“).
+  // Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Keine Erfahrungszahlen im Bild (XP-Kurve nicht öffentlich), keine dritte Stufe (nur „❓“ aus der Pfadliste).
+  pfad: { id: '042', datei: '042_reel_levelaufstieg_pfad.mp4', vorschau: 0.5, kicker: 'Levelaufstieg #2', folge: 'Folge für<br>Teil 3', weiter: 'Level 30:<br>die zweite Pfadstufe.',
+    seed: { lv: 14, cls: 'bogen', tier: 0, xp: 0, cu: 300, test: true, hp: 999, en: 100, inv: {} },
+    async lauf(A) {
+      const ok = await A.p.evaluate(() => { const R = __RW; const id = T.place('rohling'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon - 0.00004, 5); R.refreshWorld();
+        // Prüfung der Wege (UPQ[0]) als erledigt vorbelegt (Spielstand, wie Level im Seed); ein Sieg fehlt bis Level 15
+        const st = R.S.stats; st.kills = Math.max(st.kills || 0, 60); st.kt.rare = Math.max(st.kt.rare || 0, 4); st.walk = Math.max(st.walk || 0, 2600);
+        R.S.qb = { kills: st.kills - 45, rare: st.kt.rare - 3, elite: st.kt.elite || 0, boss: (st.kt.boss || 0) + (st.kt.area || 0), walk: st.walk - 2100 };
+        R.S.xp = R.xpNeed(R.S.lv) - 1; R.S.hp = R.maxHP(); R.S.en = 100; R.select(id); T.rand([], .5); return true; });
+      if (!ok) throw new Error('kein Rohling gefunden');
+      await A.zoom(19); await A.sag('', ''); await A.hook('/figs/bogen.png', 'Levelaufstieg #2', 'Level 15: der erste Pfad.'); await A.warte(500);
+      await A.start(); await A.kampf(1200);
+      const bis = Date.now() + 8000; while (Date.now() < bis && await A.p.evaluate(() => __RW.S.lv < 15)) { await A.schlag(); await A.warte(120); }
+      await A.hook(null); await A.sag('Levelaufstieg #2', 'Level 15: Zeit für einen Pfad.'); await A.warte(1800);
+      // Charakter und Klassenentwicklung im selben Schritt öffnen: der Charakter-Bildschirm (mit Erfahrungsanzeige) wird nicht gezeigt.
+      // Im Fenster keine Untertitel über den Pfad-Karten (sonst verdeckt).
+      await A.sag('', ''); await A.p.evaluate(() => { document.querySelector('#nav [data-s=char]').click(); document.querySelector('[data-a=open][data-s=up]').click(); });
+      await A.warte(1600);
+      await A.p.evaluate(() => document.querySelector('[data-a=uppath][data-id=scharf]').closest('.rec').scrollIntoView({ block: 'start' })); await A.warte(1700);
+      await A.p.evaluate(() => document.querySelector('[data-a=uppath][data-id=jaeger]').click()); await A.warte(100);
+      await A.warte(1500);   // gewählte Karte „Jäger“ hervorgehoben, ohne Untertitel (das Fenster lässt sich nicht weiter scrollen, Text würde sie verdecken)
+      await A.p.evaluate(() => document.querySelector('[data-a=upok]').scrollIntoView({ block: 'center' })); await A.warte(600);
+      await A.p.evaluate(() => document.querySelector('[data-a=upok]').click()); await A.warte(300);
+      await A.sag('Levelaufstieg #2', 'Jäger. Neue Fähigkeit: Wolf, fass!'); await A.warte(1700);
+      // Kampfkarte öffnen: die neue Fähigkeit steht im Fächer (kein Einsatz – Gegner der Gebietsstufe 1 fallen sofort)
+      const id2 = await A.p.evaluate(() => { const R = __RW; const id = T.place('keiler'); if (!id) return null; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon - 0.00004, 5); R.refreshWorld(); R.S.en = 100; R.select(id); return id; });
+      if (!id2) throw new Error('kein Wildkeiler gefunden');
+      await A.zoom(19); await A.sag(null, 'Ab jetzt im Kampf: Wolf, fass!'); await A.warte(2000);
     } },
   // 012 Levelaufstieg #1: Wanderer erreicht Level 5 und wählt eine Klasse (CLASS_LV = 5, PICK, CLASSES.bogen)
   level: { id: '012', datei: '012_reel_levelaufstieg_klasse.mp4', vorschau: 6.5, kicker: 'Levelaufstieg #1', folge: 'Folge für<br>Teil 2', weiter: 'Level 15:<br>die erste Pfadstufe.',
