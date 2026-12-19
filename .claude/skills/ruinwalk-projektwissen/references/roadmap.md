@@ -29,7 +29,7 @@ folgenden Dokumenten. Fehlt etwas: Pascal fragen, nicht ergänzen.
 | 2 | Geschlossener PvE-Test (Allowlist), normale Dungeons 2–4, nur EP/Münzen mit Obergrenzen | I.1 komplett, D1 entschieden |
 | 3 | Öffentlicher Betrieb, alle Instanzarten, volle Belohnung | Beobachtungszeitraum ohne Doppelbuchung/Hänger, D5 umgesetzt |
 
-**Offene Entscheidungen (Pascal):** D1 Belohnungsfolge `technical_end` · D2 Störungsfenster T1 annehmen/verwerfen · D3 Engine in Edge Function oder SQL (nach Messung) · D4 Zahlenwerte (Dauerläufe, Zeit H, Belohnungsobergrenzen, Beobachtungszeitraum) · D5 Herkunftssicherung C1 oder C2.
+**Offene Entscheidungen (Pascal):** D1 Belohnungsfolge `technical_end` · D2 ~~Störungsfenster T1~~ angenommen (19.12.2026) · D3 ~~Engine-Ort~~ Edge Function (19.12.2026, Messungen `docs/INSTANZKAMPF_PHASE0.md`) · D4 Zahlenwerte (Dauerläufe, Zeit H, Belohnungsobergrenzen, Beobachtungszeitraum) · D5 Herkunftssicherung C1 oder C2.
 
 **Offene Kampfregeln** (`server/instance/README.md`, belegt durch `tests/offen.mjs`): E1 Energie, D1–D3 DoT-Zeitpunkt/Reihenfolge, B1 Brennen-Sprung, T1/T2 Bossansage und -ziel (T2 = Entscheidung nötig), H2 Balancewerte, W1 Wipe-Wiederaufnahme.
 
