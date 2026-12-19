@@ -42,3 +42,4 @@
 | 2026-12-15T16:37:02.690Z | autonom | 029_instagram_kreatur_kettengeist.md | instagram:18164457676502687 |
 | 2026-12-15T16:37:16.062Z | autonom | 041_instagram_story_frage_kettengeist.md | instagram-story:17982983175174151 |
 | 2026-12-19T16:38:29.512Z | autonom | 042_instagram_reel_levelaufstieg_pfad.md | instagram-reel:18120094901122623 |
+| 2026-12-19T16:39:33.827Z | autonom | 043_instagram_story_neu_im_feed_levelaufstieg2.md | instagram-story:18122358581044710 |
