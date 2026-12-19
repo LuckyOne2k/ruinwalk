@@ -695,4 +695,6 @@ Phase 0 = technische Voraussetzungen und Tarifprüfung. Ohne diese Punkte beginn
 | D4 | **Zahlenwerte:** Grenzen der Dauerläufe in Phase 1 (vor Phase 1), Zeit H bis `ops_close_instance` und Obergrenzen der Belohnungen (vor Phase 2), Länge des Beobachtungszeitraums (vor Phase 3) | du, mit Messwerten | je Phasenübergang | als Konfiguration vorgesehen |
 | D5 | **C1 oder C2** (Herkunftssicherung von Gegenständen) für Phase 3 | du | vor Phase 3 | Fingerabdruck in Phase 2 liefert Entscheidungsdaten |
 
+**Stand 19.12.2026:** D2 angenommen, D3 = Edge Function (Pascal). Messungen und Begründung: `INSTANZKAMPF_PHASE0.md`.
+
 Offene **Risiken** stehen ausschließlich in O.1. Eine Entscheidung wird erst dann Risiko, wenn sie ungetroffen in die Phase hineinläuft, an die sie gebunden ist.
