@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/042_reel_levelaufstieg_pfad.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/042_reel_levelaufstieg_pfad_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-19T16:38:23Z (17:38 Berlin)
+link: https://www.instagram.com/reel/DhIxlggBiBx/ (instagram-reel:18120094901122623)
 ---
 
 ## Ziel
