@@ -4,7 +4,7 @@ titel: Reel – Levelaufstieg #2: Level 15, erste Pfadstufe (Bogenschütze → J
 kanal: instagram
 format: reel
 geplant_fuer: Sa 19.12.2026, 17:35 (Reel-Tag Sa, Serie Levelaufstieg)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/042_reel_levelaufstieg_pfad.mp4
