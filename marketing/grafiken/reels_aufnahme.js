@@ -186,6 +186,46 @@ const SZENEN = {
       await A.sag(null, 'Abgewehrt. Der Kampf geht weiter.'); await A.kampf(1800);
       await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2300);
     } },
+  // 046 Gebietsboss #3: Aschedrache (MOBS.aschedrache tier 'area', hab 'r'; BFX.aschedrache: Feuerodem = Zauber → Unterbrechen, Schwanzschlag = Wucht → Abwehr;
+  // bossTick: Phase 1 → „Der Drache steigt auf! Nur Fernkämpfer treffen ihn“). Figur: Bogenschütze, Pfad Scharfschütze Stufe 2 (sichtbar, Reichweite 90 ≥ 45)
+  drache: { id: '046', datei: '046_reel_gebietsboss_aschedrache.mp4', vorschau: 0.5, kicker: 'Gebietsboss #3', folge: 'Folge für<br>Teil 4', weiter: 'Nächster Gebietsboss,<br>neue Mechanik.',
+    seed: { lv: 45, cls: 'bogen', path: 'scharf', tier: 2, xp: 0, cu: 300, test: true, hp: 9999, en: 100, inv: { trank: 3 } },
+    async lauf(A) {
+      const id = await A.p.evaluate(() => { const R = __RW; let a = T.area(), e = a.find(x => x.type === 'aschedrache');
+        for (let k = 1; !e && k < 40; k++) { R.setPos(R.P.lat + 0.02 * k, R.P.lon, 5); a = R.areaEnts(); e = a.find(x => x.type === 'aschedrache'); }
+        if (!e) return null;
+        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.S.en = 100; R.S.mh[e.id] = 11500; R.select(e.id); return e.id; });
+      if (!id) throw new Error('kein Aschedrache gefunden');
+      await A.zoom(19);
+      // Vorlauf (nicht im Video): angreifen, bis der Feuerodem angekündigt wird (BFX: erster Angriff 9 s nach Kampfbeginn); Leben des Drachen über 75 % halten (noch keine Flugphase)
+      await A.p.evaluate(() => { const b = document.querySelector('#cAct'); if (b && !b.disabled) b.click(); });
+      await A.p.waitForFunction(id => { __RW.S.mh[id] = Math.max(__RW.S.mh[id] ?? 11500, 11000); __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; return /Feuerodem/.test(document.querySelector('#tele').textContent || ''); }, id, { timeout: 25000, polling: 30 });
+      await A.zoom(19); await A.p.evaluate(() => { __RW.S.hp = __RW.maxHP(); __RW.S.en = 100; });
+      // Hook ab Bild 1: Aschedrache groß (Sprite m_aschedrache) + Spieltext „Der Drache holt tief Luft.“ (5 Wörter, BFX.aschedrache.a[0].h), Angriff läuft sofort
+      await A.sag('', ''); await A.hook('/_sprites/m_aschedrache.png', 'Gebietsboss #3', 'Der Drache holt tief Luft.'); await A.warte(400);
+      await A.start(); await A.kampf(900);
+      await A.hook(null); await A.sag('Gebietsboss #3 · Aschedrache', 'Feuerodem ist ein Zauber. Jetzt: Unterbrechen!'); await A.warte(500);
+      // Störschlag: Erfolgschance im Spiel 70 % für diese Figur (reactDo); Zufall fest auf ein mögliches Ergebnis (Erfolg)
+      await A.p.evaluate(() => { T.rand([], .3); document.querySelector('#react [data-a=intr]').click(); });
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Unterbrochen/.test(t)), null, { timeout: 6000, polling: 30 });
+      await A.sag(null, 'Unterbrochen. Kein Feuer diesmal.'); await A.kampf(1600);
+      await A.pause();
+      // Schnitt: Leben des Drachen knapp über 75 % setzen und weiter schießen, bis Phase 1 die Flugphase auslöst
+      await A.p.evaluate(id => { __RW.S.mh[id] = 9030; __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; }, id);
+      await A.schlag(); await A.sag(null, 'Er wird schwächer …'); await A.start();
+      const bis = Date.now() + 6000; while (Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /steigt auf/.test(t)))) { await A.schlag(); await A.warte(120); }
+      if (!await A.p.evaluate(() => __rwMeld.some(t => /steigt auf/.test(t)))) throw new Error('keine Flugphase');
+      await A.sag(null, 'Er steigt auf. Nur Fernkampf trifft ihn jetzt.'); await A.kampf(2400);
+      await A.pause();
+      // Wartezeit bis zum Schwanzschlag herausschneiden, Leben hochhalten
+      await A.p.waitForFunction(() => { __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; return /Schwanzschlag/.test(document.querySelector('#tele').textContent || ''); }, null, { timeout: 25000, polling: 30 });
+      await A.schlag();
+      await A.sag(null, 'Schwanzschlag ist Wucht. Jetzt: Abwehr!'); await A.warte(300); await A.start(); await A.warte(900);
+      await A.p.evaluate(() => document.querySelector('#react [data-a=guard]').click());
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Abgewehrt/.test(t)), null, { timeout: 8000, polling: 30 });
+      await A.sag(null, 'Abgewehrt. Der Kampf geht weiter.'); await A.kampf(1600);
+      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2200);
+    } },
   // 011 Kreatur der Woche #1: Waldigel (MOBS.igel: friedlich, ab 'dorn', hab 'wg', Beute Fell 40 %)
   igel: { id: '011', datei: '011_reel_kreatur_waldigel.mp4', vorschau: 1.2, kicker: 'Kreatur der Woche #1', folge: 'Folge für<br>Kreatur #2', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
     seed: { lv: 2, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 60, en: 100, inv: {} },
