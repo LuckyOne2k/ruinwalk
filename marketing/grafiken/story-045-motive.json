@@ -1,0 +1,11 @@
+[
+  { "datei": "045_story_rueckblick_woche.jpg", "format": "story", "layout": "liste", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Rückblick · Diese Woche", "titel": "Das war die Woche",
+    "punkte": [
+      { "icon": "✅", "text": "Gebietsboss #2: der Sumpfsaurier" },
+      { "icon": "✅", "text": "Kreatur: der Kettengeist" },
+      { "icon": "✅", "text": "Levelaufstieg #2: Level 15, der erste Pfad" },
+      { "icon": "✅", "text": "Neu im Feed: Lebensraum Fels & Berg" }
+    ],
+    "text": "Danke, dass du dabei bist. Dein Lieblingsbeitrag? Gern als Kommentar unter dem Feed." }
+]

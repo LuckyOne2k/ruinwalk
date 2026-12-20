@@ -1,0 +1,135 @@
+[
+ {
+  "datei": "044_lebensraum_fels_1.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Lebensraum · Fels & Berg",
+  "titel": "Wer lebt im Fels?",
+  "text": "Echte Kartendaten entscheiden, wo du bist. Zwischen Felsen warten diese Kreaturen.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_bergziege.png",
+    "name": "Bergziege"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_skorpion.png",
+    "name": "Steinskorpion"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_fledermaus.png",
+    "name": "Riesenfledermaus"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_goblin.png",
+    "name": "Goblin"
+   }
+  ],
+  "chips": [
+   "⛰️ Fels & Berg",
+   "Wischen →"
+  ]
+ },
+ {
+  "datei": "044_lebensraum_fels_2.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Fels & Berg · 1",
+  "titel": "Die Bergziege wird wütend.",
+  "text": "Ist sie angeschlagen, schlägt sie härter zu. Oft bleibt ein Horn zurück.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_bergziege.png",
+    "name": "Bergziege"
+   },
+   {
+    "bild": "items/horn.png",
+    "name": "Horn"
+   }
+  ],
+  "chips": [
+   "😤 Wut",
+   "😡 Aggressiv"
+  ]
+ },
+ {
+  "datei": "044_lebensraum_fels_3.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Fels & Berg · 2",
+  "titel": "Ein Stich, der nachwirkt.",
+  "text": "Der Steinskorpion kann dich vergiften. Manchmal bleibt eine Giftdrüse.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_skorpion.png",
+    "name": "Steinskorpion"
+   },
+   {
+    "bild": "items/gift.png",
+    "name": "Giftdrüse"
+   }
+  ],
+  "chips": [
+   "☠️ Gift",
+   "😡 Aggressiv"
+  ]
+ },
+ {
+  "datei": "044_lebensraum_fels_4.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Fels & Berg · 3",
+  "titel": "Flügel aus dem Dunkeln.",
+  "text": "Die Riesenfledermaus heilt sich mit jedem Treffer. Mit Glück bleibt ein Knochensplitter.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_fledermaus.png",
+    "name": "Riesenfledermaus"
+   },
+   {
+    "bild": "items/knochen.png",
+    "name": "Knochensplitter"
+   }
+  ],
+  "chips": [
+   "🩸 Aussaugen",
+   "😡 Aggressiv"
+  ]
+ },
+ {
+  "datei": "044_lebensraum_fels_5.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Fels & Berg · weiter draußen",
+  "titel": "Je weiter, desto gefährlicher.",
+  "text": "Selten der Steinadler, ab Gebietsstufe 2 der Greif, ab Stufe 3 der Felswurm, ab Stufe 4 der Bergtroll.",
+  "figuren": [
+   {
+    "bild": "marketing/grafiken/sprites/m_bergtroll.png",
+    "name": "Bergtroll"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_felswurm.png",
+    "name": "Felswurm"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_greif.png",
+    "name": "Greif"
+   },
+   {
+    "bild": "marketing/grafiken/sprites/m_steinadler.png",
+    "name": "Steinadler"
+   }
+  ],
+  "chips": [
+   "💜 Selten",
+   "⭐ Elite",
+   "👹 Boss",
+   "👑 Gebietsboss"
+  ]
+ }
+]
