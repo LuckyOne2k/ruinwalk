@@ -4,13 +4,13 @@ titel: Karussell für Follower – Lebensraum im Detail: Fels & Berg
 kanal: instagram
 format: karussell
 geplant_fuer: So 20.12.2026, 17:35 (Karussell für Follower)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/044_lebensraum_fels_1.jpg (+ _2 bis _5)
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-20 17:39 MEZ (16:39:40 UTC, autonom, instagram:17910304542672678)
+link: https://www.instagram.com/p/DhLWkeXHm3i/
 ---
 
 ## Ziel
@@ -58,3 +58,4 @@ Seite 5: Groß ein grauer Troll mit roten Augen, daneben kleiner ein brauner Wur
 ## Notizen für Pascal
 - Nur Sprites, keine Zahlen (Leben, Schaden, Dropchance, Wut-Schwelle), weil sie sich beim Balancing ändern können.
 - Goblin bewusst nur kurz erwähnt: Er bekommt das Reel „Kreatur der Woche“ (Entwurf 040).
+- Veröffentlicht So 20.12.2026, 17:39 MEZ (autonom).

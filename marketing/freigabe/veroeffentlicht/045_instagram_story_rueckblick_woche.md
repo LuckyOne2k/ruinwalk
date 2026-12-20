@@ -4,13 +4,13 @@ titel: Story – Rückblick der Woche (14.–20.12.2026)
 kanal: instagram
 format: story
 geplant_fuer: So 20.12.2026, direkt nach Karussell 044 (Rhythmus So „Rückblick der Woche“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/045_story_rueckblick_woche.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-20 17:40 MEZ (16:40:02 UTC, autonom, instagram-story:18051023516838651)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18051023516838651)
 ---
 
 ## Ziel
