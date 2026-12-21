@@ -1,0 +1,11 @@
+[
+  { "datei": "048_werkstatt2_erfahrung.jpg", "format": "post", "layout": "screenshot", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Werkstatt #2", "titel": "Schneller zur ersten Klasse",
+    "text": "Bis Level 5 brauchst du jetzt 240 statt 400 Erfahrung.",
+    "bild": "marketing/grafiken/screenshots/werkstatt2_erfahrung_level4.png",
+    "unterschrift": "Echter Ausschnitt aus dem Charakter-Bildschirm" },
+  { "datei": "049_story_frage_werkstatt2.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_chars.jpg", "logo": true,
+    "kicker": "Werkstatt · Deine Meinung", "titel": "Wie levelst du am liebsten?",
+    "text": "Antworte mit A oder B unter dem neuen Beitrag.",
+    "optionen": ["Schnell aufsteigen", "Lange auf etwas hinarbeiten"] }
+]
