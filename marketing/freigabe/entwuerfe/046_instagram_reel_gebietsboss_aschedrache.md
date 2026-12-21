@@ -4,7 +4,7 @@ titel: Reel – Gebietsboss #3 Aschedrache (Feuerodem unterbrechen, Flugphase, S
 kanal: instagram
 format: reel
 geplant_fuer: Mo 21.12.2026, 17:35 (Reel-Tag Mo, Serie Gebietsboss im Wechsel mit Levelaufstieg)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/046_reel_gebietsboss_aschedrache.mp4
