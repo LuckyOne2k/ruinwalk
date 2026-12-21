@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/046_reel_gebietsboss_aschedrache.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/046_reel_gebietsboss_aschedrache_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-21T16:37:37Z (17:37 Berlin)
+link: https://www.instagram.com/reel/DhN7FgVBP2M/ (instagram-reel:18348552811259609)
 ---
 
 ## Ziel

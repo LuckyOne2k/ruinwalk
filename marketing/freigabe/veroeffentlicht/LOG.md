@@ -45,3 +45,4 @@
 | 2026-12-19T16:39:33.827Z | autonom | 043_instagram_story_neu_im_feed_levelaufstieg2.md | instagram-story:18122358581044710 |
 | 2026-12-20T16:39:44.775Z | autonom | 044_instagram_karussell_lebensraum_fels.md | instagram:17910304542672678 |
 | 2026-12-20T16:40:02.743Z | autonom | 045_instagram_story_rueckblick_woche.md | instagram-story:18051023516838651 |
+| 2026-12-21T16:37:45.394Z | autonom | 046_instagram_reel_gebietsboss_aschedrache.md | instagram-reel:18348552811259609 |
