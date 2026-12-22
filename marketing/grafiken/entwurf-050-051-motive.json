@@ -1,0 +1,31 @@
+[
+ {
+  "datei": "050_kreatur_schattenwolf.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Kreaturen · Wald",
+  "titel": "Der Schattenwolf wird wütend.",
+  "text": "Ist er angeschlagen, beißt er härter zu. Zurück bleiben Fell, Knochensplitter und mit Glück Silberfell.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_schattenwolf.png", "name": "Schattenwolf" },
+   { "bild": "items/fell.png", "name": "Fell" },
+   { "bild": "items/knochen.png", "name": "Knochensplitter" },
+   { "bild": "items/silberfell.png", "name": "Silberfell" }
+  ],
+  "chips": ["💜 Selten", "😤 Wut", "😡 Aggressiv"]
+ },
+ {
+  "datei": "051_story_neu_im_feed_schattenwolf.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Neu im Feed · Kreaturen",
+  "titel": "Der Schattenwolf wird wütend.",
+  "text": "Angeschlagen beißt er härter zu. Schnell beenden oder vorsichtig bleiben? Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_schattenwolf.png", "name": "Schattenwolf" }
+  ],
+  "chips": ["😤 Wut", "🌲 Wald"]
+ }
+]
