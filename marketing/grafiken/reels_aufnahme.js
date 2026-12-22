@@ -292,6 +292,36 @@ const SZENEN = {
       if (!id2) throw new Error('kein Wildkeiler gefunden');
       await A.zoom(19); await A.sag(null, 'Ab jetzt im Kampf: Wolf, fass!'); await A.warte(2000);
     } },
+  // 052 Levelaufstieg #3: Jäger erreicht Level 30 und steigt zum Bestienmeister auf (UP_LV[1]=30, UPQ[1] „Prüfung der Meister“, PATHS.jaeger.st[1] Bestienmeister, Fähigkeit „Rudelangriff“ 4 Treffer).
+  // Kurzfassung nach Wochenauswertung 21.12.2026: 10–12 s, Auflösung (Levelaufstieg) vor Sekunde 2, Hook ≤ 4 Wörter. Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main.
+  // Keine Erfahrungszahlen im Bild, keine dritte Stufe (Fenster „Klassenentwicklung“ zeigt bei Stufe 1 nur die nächste Stufe).
+  meister: { id: '052', datei: '052_reel_levelaufstieg_meister.mp4', vorschau: 0.5, kicker: 'Levelaufstieg #3', folge: 'Folge für<br>Teil 4', weiter: 'Nächster Pfad,<br>neuer Aufstieg.',
+    seed: { lv: 29, cls: 'bogen', path: 'jaeger', tier: 1, xp: 0, cu: 300, test: true, hp: 999, en: 100, inv: {} },
+    async lauf(A) {
+      const ok = await A.p.evaluate(() => { const R = __RW; const id = T.place('rohling'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon - 0.00004, 5); R.refreshWorld();
+        // Prüfung der Meister (UPQ[1]) als erledigt vorbelegt (Spielstand, wie Level im Seed); ein Sieg fehlt bis Level 30
+        const st = R.S.stats; st.kills = Math.max(st.kills || 0, 220); st.kt.elite = Math.max(st.kt.elite || 0, 5); st.walk = Math.max(st.walk || 0, 9000);
+        R.S.qb = { kills: st.kills - 120, rare: st.kt.rare || 0, elite: st.kt.elite - 4, boss: (st.kt.boss || 0) + (st.kt.area || 0), walk: st.walk - 5600 };
+        R.S.xp = R.xpNeed(R.S.lv) - 1; R.S.hp = R.maxHP(); R.S.en = 100; R.select(id); T.rand([], .5); return true; });
+      if (!ok) throw new Error('kein Rohling gefunden');
+      await A.zoom(19); await A.sag('', ''); await A.hook('/figs/bestienmeister.png', 'Levelaufstieg #3', 'Level 30: Bestienmeister.'); await A.p.evaluate(() => { document.querySelector('#rwH .ht').style.fontSize = '24px'; }); await A.warte(500);   // langes Wort: etwas kleiner, sonst stößt es an den Rahmen
+      await A.start(); await A.schlag(); await A.warte(150);
+      const bis = Date.now() + 6000; while (Date.now() < bis && await A.p.evaluate(() => __RW.S.lv < 30)) { await A.schlag(); await A.warte(100); }
+      if (await A.p.evaluate(() => __RW.S.lv < 30)) throw new Error('Level 30 nicht erreicht');
+      await A.warte(700); await A.hook(null); await A.sag('Levelaufstieg #3', 'Level 30: die zweite Pfadstufe.'); await A.warte(900);
+      await A.sag('', ''); await A.p.evaluate(() => { document.querySelector('#nav [data-s=char]').click(); document.querySelector('[data-a=open][data-s=up]').click(); });
+      await A.warte(1500);
+      await A.p.evaluate(() => document.querySelector('[data-a=upok]').scrollIntoView({ block: 'center' })); await A.warte(500);
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; document.querySelector('[data-a=upok]').click(); });
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Bestienmeister/.test(t)), null, { timeout: 4000, polling: 30 });
+      await A.sag('Levelaufstieg #3', 'Bestienmeister. Neu: Rudelangriff.'); await A.warte(1700);
+      // Rudelangriff einsetzen; Gegner mit echtem hohem Leben (Boss Waldtyrann, MOBS.waldtyrann), Leben nicht verändert, damit er den Angriff übersteht
+      const ok2 = await A.p.evaluate(() => { const R = __RW; const id = T.place('waldtyrann'); if (!id) return false; const e = R.sel; R.setPos(e.lat - 0.00012, e.lon - 0.00004, 5); R.refreshWorld(); R.S.en = 100; R.S.hp = R.maxHP(); R.select(id); return true; });
+      if (!ok2) throw new Error('kein Waldtyrann gefunden');
+      await A.zoom(19); await A.sag(null, 'Rudelangriff: Dein Rudel greift mit an.'); await A.warte(300);
+      await A.p.evaluate(() => { const i = __RW.effClass().sk.findIndex(x => x.id === 'rudel'); const b = document.querySelector('#card .skrow .sk[data-i="' + i + '"]'); if (!b) throw new Error('Rudelangriff-Knopf fehlt'); b.click(); });
+      await A.warte(2600);
+    } },
   // 012 Levelaufstieg #1: Wanderer erreicht Level 5 und wählt eine Klasse (CLASS_LV = 5, PICK, CLASSES.bogen)
   level: { id: '012', datei: '012_reel_levelaufstieg_klasse.mp4', vorschau: 6.5, kicker: 'Levelaufstieg #1', folge: 'Folge für<br>Teil 2', weiter: 'Level 15:<br>die erste Pfadstufe.',
     seed: { lv: 4, cls: 'wanderer', xp: 155, cu: 60, test: true, hp: 90, en: 100, inv: {} },
