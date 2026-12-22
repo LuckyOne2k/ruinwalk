@@ -4,7 +4,7 @@ titel: Story – Frage an die Community: Wie levelst du am liebsten? (zu Werksta
 kanal: instagram
 format: story
 geplant_fuer: Di 22.12.2026, direkt nach 048 (Rhythmus Di: „Frage an die Community“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/049_story_frage_werkstatt2.jpg

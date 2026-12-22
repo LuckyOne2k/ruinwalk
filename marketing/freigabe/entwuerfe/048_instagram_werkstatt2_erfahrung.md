@@ -4,7 +4,7 @@ titel: Einzelbild – Werkstatt #2: Schneller zur ersten Klasse (XP-Kurve V2)
 kanal: instagram
 format: post
 geplant_fuer: Di 22.12.2026, 17:35 (Serie Werkstatt)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/048_werkstatt2_erfahrung.jpg
@@ -31,7 +31,7 @@ Werkstatt, Folge 2: Bis zur ersten Klasse geht es jetzt schneller.
 
 Auf Level 5 wählst du deine Klasse. Bisher brauchtest du bis dahin 400 Erfahrung, jetzt sind es 240. Die ersten vier Level vergehen damit spürbar zügiger.
 
-Dafür wird der Weg nach oben länger: Ab Level 8 braucht jedes Level mehr Erfahrung als vorher. Level 50 soll man sich erarbeiten.
+Dafür wird der Weg nach oben länger: Ab Level 8 braucht jedes Level mehr Erfahrung als vorher.
 
 Ruin Walk ist noch in Entwicklung. Wie levelst du am liebsten? A schnell aufsteigen, B lange auf etwas hinarbeiten.
 
@@ -49,4 +49,4 @@ Grafik vor einem dunklen, gemalten Wald mit Ruinen. Oben: „Werkstatt #2. Schne
 
 ## Notizen für Pascal
 - Für Dienstag 22.12. vorbereitet (Status `entwurf`, Prüfung bestanden). Die Änderung ist seit 15.12. live.
-- „Level 50 soll man sich erarbeiten“ ist eine Deutung der Entscheidung vom 14.12. (längerer Weg nach oben); wenn dir das nicht passt, Satz streichen.
+- Satz „Level 50 soll man sich erarbeiten“ (eigene Deutung) am 22.12.2026 vor dem Veröffentlichen entfernt, da noch ohne Antwort von Pascal (Auftrag Lauf 22.12.). Grafik enthielt den Satz nicht, daher nicht neu gerendert.
