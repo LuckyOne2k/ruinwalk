@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/048_werkstatt2_erfahrung.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-22T16:36:37Z (17:36 Berlin)
+link: https://www.instagram.com/p/DhQfzldjRsY/ (instagram:18140754856820328)
 ---
 
 ## Ziel

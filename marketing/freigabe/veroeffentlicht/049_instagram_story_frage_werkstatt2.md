@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/049_story_frage_werkstatt2.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-22T16:36:57.754Z (autonom, instagram-story:18033047585930631)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18033047585930631)
 ---
 
 ## Ziel

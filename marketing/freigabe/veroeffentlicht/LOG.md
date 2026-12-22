@@ -47,3 +47,5 @@
 | 2026-12-20T16:40:02.743Z | autonom | 045_instagram_story_rueckblick_woche.md | instagram-story:18051023516838651 |
 | 2026-12-21T16:37:45.394Z | autonom | 046_instagram_reel_gebietsboss_aschedrache.md | instagram-reel:18348552811259609 |
 | 2026-12-21T16:38:34.005Z | autonom | 047_instagram_story_neu_im_feed_reel_aschedrache.md | instagram-story:18113142311258353 |
+| 2026-12-22T16:36:40.250Z | autonom | 048_instagram_werkstatt2_erfahrung.md | instagram:18140754856820328 |
+| 2026-12-22T16:36:57.754Z | autonom | 049_instagram_story_frage_werkstatt2.md | instagram-story:18033047585930631 |
