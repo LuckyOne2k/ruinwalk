@@ -3,8 +3,8 @@ id: 040
 titel: Reel – Kreatur der Woche #2 Goblin (Diebstahl)
 kanal: instagram
 format: reel
-geplant_fuer: Mi 16.12.2026, 17:35 (Reel-Tag Mi, Serie Kreatur der Woche)
-status: entwurf
+geplant_fuer: Mi 23.12.2026, 17:35 (Reel-Tag Mi, Serie Kreatur der Woche; ursprünglich 16.12., verschoben)
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/040_reel_kreatur_goblin.mp4
@@ -61,4 +61,4 @@ Welche Kreatur soll nächste Woche dran sein?
 Kurzes Hochformat-Video aus Ruin Walk. Oben eine Tafel mit einem großen grünen Pixel-Art-Goblin mit gelben Augen und Holzstab und dem Text „Kreatur der Woche #2. Der Goblin klaut deine Münzen.“ Darunter steht eine Figur mit Kapuze und Schleuder auf einer hellen Karte, ein grüner Goblin kommt heran, rote Schadenszahlen. Eine Infokarte zeigt „Aggressiv“, „Fels & Berg, Ruinen & Siedlung“ und „Diebstahl: Stiehlt Münzen und flieht“. Dann die Meldung „Goblin stiehlt dir … und flieht!“, der Goblin ist weg. Untertitel erklären Lebensraum, Beute und Diebstahl. Zum Schluss das Logo und „Folge für Kreatur #3“.
 
 ## Notizen für Pascal
-- Für Mittwoch 16.12. vorbereitet, nicht veröffentlicht. Keine Musik (per API nicht wählbar).
+- Ursprünglich für Mi 16.12. vorbereitet, am Mi 23.12. nachgeholt. Einzelbilder 0,0/0,5/1,2/3,5/8,0/11,5 s am 23.12.2026 erneut angesehen: Goblin groß ab Bild 1, Hook 5 Wörter. Keine Musik (per API nicht wählbar).
