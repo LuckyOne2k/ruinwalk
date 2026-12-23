@@ -1,0 +1,16 @@
+[
+ {
+  "datei": "055_story_schick_das_scharfschuetze.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Neu im Feed · Pfad-Freitag #2",
+  "titel": "Wer trifft aus jeder Entfernung?",
+  "text": "Schick das jemandem, der nie danebenschießt. Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "figs/scharfschuetze.png", "name": "Scharfschütze" },
+   { "bild": "figs/bogen.png", "name": "Bogenschütze" }
+  ],
+  "chips": ["🎯 Durchschlag", "💀 Todesschuss", "❓ Verborgene Klasse"]
+ }
+]

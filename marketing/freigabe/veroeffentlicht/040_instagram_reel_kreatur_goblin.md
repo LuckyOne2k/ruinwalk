@@ -4,15 +4,15 @@ titel: Reel – Kreatur der Woche #2 Goblin (Diebstahl)
 kanal: instagram
 format: reel
 geplant_fuer: Mi 23.12.2026, 17:35 (Reel-Tag Mi, Serie Kreatur der Woche; ursprünglich 16.12., verschoben)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/040_reel_kreatur_goblin.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/040_reel_kreatur_goblin_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-23 17:37 MEZ (16:37:47 UTC, autonom, instagram-reel:17927913528454551)
+link: https://www.instagram.com/reel/DhTEru7Cpfs/
 ---
 
 ## Ziel

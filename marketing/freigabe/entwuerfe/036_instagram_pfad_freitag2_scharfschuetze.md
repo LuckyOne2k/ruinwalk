@@ -3,7 +3,7 @@ id: 036
 titel: Einzelbild – Pfad-Freitag #2: Bogenschütze → Scharfschütze → Meisterschütze → ??? (Fr)
 kanal: instagram
 format: post
-geplant_fuer: 2026-12-18 (Fr, Serie „Pfad-Freitag“), Feed 17:35
+geplant_fuer: Fr 25.12.2026, Feed 17:35 (Serie „Pfad-Freitag“; ursprünglich 18.12., verschoben)
 status: entwurf
 freigegeben_von:
 freigegeben_am:

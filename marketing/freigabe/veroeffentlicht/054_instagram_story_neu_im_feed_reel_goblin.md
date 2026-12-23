@@ -4,13 +4,13 @@ titel: Story – Neu im Feed: Reel 040 (Kreatur der Woche #2 Goblin)
 kanal: instagram
 format: story
 geplant_fuer: Mi 23.12.2026, direkt nach Reel 040 (Rhythmus Mi „Neu im Feed“)
-status: autonom
+status: veroeffentlicht
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/054_story_neu_im_feed_reel_goblin.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-23 17:38 MEZ (16:38:01 UTC, autonom, instagram-story:18137317774760009)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18137317774760009)
 ---
 
 ## Ziel
