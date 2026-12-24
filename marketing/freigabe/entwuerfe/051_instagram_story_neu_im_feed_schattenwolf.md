@@ -4,7 +4,7 @@ titel: Story – Neu im Feed: Der Schattenwolf (zu Beitrag 050)
 kanal: instagram
 format: story
 geplant_fuer: Do 24.12.2026, direkt nach 050 (Rhythmus Do: Hinweis auf den Beitrag)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/051_story_neu_im_feed_schattenwolf.jpg

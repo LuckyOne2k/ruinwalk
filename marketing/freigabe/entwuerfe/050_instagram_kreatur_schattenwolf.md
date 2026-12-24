@@ -4,7 +4,7 @@ titel: Einzelbild – Kreaturen: Der Schattenwolf (Wut)
 kanal: instagram
 format: post
 geplant_fuer: Do 24.12.2026, 17:35 (Einzelbild-Tag Do)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/050_kreatur_schattenwolf.jpg
