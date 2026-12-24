@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/051_story_neu_im_feed_schattenwolf.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-24 17:37 MEZ (16:37:09 UTC, autonom, instagram-story:18237172933330522)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18237172933330522)
 ---
 
 ## Ziel

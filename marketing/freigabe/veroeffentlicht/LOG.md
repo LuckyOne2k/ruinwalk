@@ -51,3 +51,5 @@
 | 2026-12-22T16:36:57.754Z | autonom | 049_instagram_story_frage_werkstatt2.md | instagram-story:18033047585930631 |
 | 2026-12-23T16:37:47.152Z | autonom | 040_instagram_reel_kreatur_goblin.md | instagram-reel:17927913528454551 |
 | 2026-12-23T16:38:01.419Z | autonom | 054_instagram_story_neu_im_feed_reel_goblin.md | instagram-story:18137317774760009 |
+| 2026-12-24T16:36:56.237Z | autonom | 050_instagram_kreatur_schattenwolf.md | instagram:18664320796011436 |
+| 2026-12-24T16:37:09.572Z | autonom | 051_instagram_story_neu_im_feed_schattenwolf.md | instagram-story:18237172933330522 |

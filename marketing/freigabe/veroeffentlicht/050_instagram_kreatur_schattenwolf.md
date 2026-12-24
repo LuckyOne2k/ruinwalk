@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/050_kreatur_schattenwolf.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-24T16:36:53Z (17:36 Berlin)
+link: https://www.instagram.com/p/DhVpbpADX3F/ (instagram:18664320796011436)
 ---
 
 ## Ziel
