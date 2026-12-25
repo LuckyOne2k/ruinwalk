@@ -1,0 +1,78 @@
+[
+ {
+  "datei": "056_lebensraum_wiese_1.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Lebensraum · Wiese & Feld",
+  "titel": "Wer lebt im Gras?",
+  "text": "Echte Kartendaten entscheiden, wo du bist. Auf offenem Feld warten diese Kreaturen.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_hase.png", "name": "Feldhase"},
+   {"bild": "marketing/grafiken/sprites/m_giftschlange.png", "name": "Giftschlange"},
+   {"bild": "marketing/grafiken/sprites/m_streuner.png", "name": "Streunender Hund"},
+   {"bild": "marketing/grafiken/sprites/m_rohling.png", "name": "Rohling"}
+  ],
+  "chips": ["🌾 Wiese & Feld", "Wischen →"]
+ },
+ {
+  "datei": "056_lebensraum_wiese_2.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wiese & Feld · 1",
+  "titel": "Der Feldhase ist schneller weg.",
+  "text": "Er greift nie an, er rennt vor dir davon. Manchmal bleibt ein Fell.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_hase.png", "name": "Feldhase"},
+   {"bild": "items/fell.png", "name": "Fell"}
+  ],
+  "chips": ["💨 Scheu"]
+ },
+ {
+  "datei": "056_lebensraum_wiese_3.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wiese & Feld · 2",
+  "titel": "Es raschelt im Gras.",
+  "text": "Die Giftschlange kann dich vergiften. Oft bleibt Schuppenhaut, mit Glück eine Giftdrüse.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_giftschlange.png", "name": "Giftschlange"},
+   {"bild": "items/haut.png", "name": "Schuppenhaut"},
+   {"bild": "items/gift.png", "name": "Giftdrüse"}
+  ],
+  "chips": ["☠️ Gift", "😡 Aggressiv"]
+ },
+ {
+  "datei": "056_lebensraum_wiese_4.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wiese & Feld · 3",
+  "titel": "Viele kleine Bisse.",
+  "text": "Der Streunende Hund beißt mehrmals schnell zu. Oft bleibt ein Fell, mit Glück ein Knochensplitter.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_streuner.png", "name": "Streunender Hund"},
+   {"bild": "items/fell.png", "name": "Fell"},
+   {"bild": "items/knochen.png", "name": "Knochensplitter"}
+  ],
+  "chips": ["🐝 Schwarm", "😡 Aggressiv"]
+ },
+ {
+  "datei": "056_lebensraum_wiese_5.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wiese & Feld · weiter draußen",
+  "titel": "Je weiter, desto gefährlicher.",
+  "text": "Selten der Wilde Stier, ab Gebietsstufe 2 der Alpha-Rohling, ab Stufe 3 der Waldtyrann, ab Stufe 4 das Urmammut.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_urmammut.png", "name": "Urmammut"},
+   {"bild": "marketing/grafiken/sprites/m_waldtyrann.png", "name": "Waldtyrann"},
+   {"bild": "marketing/grafiken/sprites/m_alpharohling.png", "name": "Alpha-Rohling"},
+   {"bild": "marketing/grafiken/sprites/m_stier.png", "name": "Wilder Stier"}
+  ],
+  "chips": ["💜 Selten", "⭐ Elite", "👹 Boss", "👑 Gebietsboss"]
+ }
+]

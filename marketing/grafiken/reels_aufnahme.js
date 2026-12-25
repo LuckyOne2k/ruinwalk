@@ -226,6 +226,40 @@ const SZENEN = {
       await A.sag(null, 'Abgewehrt. Der Kampf geht weiter.'); await A.kampf(1600);
       await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2200);
     } },
+  // 058 Gebietsboss #4: Urmammut (MOBS.urmammut tier 'area', hab 'g', ab 'bruell'; BFX.urmammut: Ansturm und zweiter Angriff, beide Wucht → Abwehr;
+  // bossTick: Phase ↑ → „Das Urmammut wird wütender“, cfg.iv[ph] kürzer = greift öfter an). Kurzfassung nach Wochenauswertung 21.12.2026:
+  // 10–12 s, Auflösung (Abgewehrt) vor Sekunde 2, Hook ≤ 4 Wörter. Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main.
+  mammut: { id: '058', datei: '058_reel_gebietsboss_urmammut.mp4', vorschau: 0.5, kicker: 'Gebietsboss #4', folge: 'Folge für<br>Teil 5', weiter: 'Ein Gebietsboss<br>fehlt noch.',
+    seed: { lv: 45, cls: 'krieger', path: 'ritter', tier: 2, xp: 0, cu: 300, test: true, hp: 9999, en: 100, inv: { trank: 3 } },
+    async lauf(A) {
+      const id = await A.p.evaluate(() => { const R = __RW; let a = T.area(), e = a.find(x => x.type === 'urmammut');
+        for (let k = 1; !e && k < 40; k++) { R.setPos(R.P.lat + 0.02 * k, R.P.lon, 5); a = R.areaEnts(); e = a.find(x => x.type === 'urmammut'); }
+        if (!e) return null;
+        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.S.en = 100; R.S.mh[e.id] = 11500; R.select(e.id); return e.id; });
+      if (!id) throw new Error('kein Urmammut gefunden');
+      await A.zoom(19);
+      // Vorlauf (nicht im Video): angreifen, Ansturm (1. Angriff) überstehen, bis der zweite Angriff („Der Boden bebt“) angekündigt wird; Leben des Mammuts über 75 % halten
+      await A.p.evaluate(() => { const b = document.querySelector('#cAct'); if (b && !b.disabled) b.click(); });
+      await A.p.waitForFunction(id => { __RW.S.mh[id] = Math.max(__RW.S.mh[id] ?? 11500, 11000); __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100;
+        const b = document.querySelector('#cAct'); if (b && !b.disabled && b.dataset.a === 'shoot') b.click();
+        return /Boden bebt/.test(__rwMeld.join('|')) && /Wucht/.test(document.querySelector('#tele').textContent || ''); }, id, { timeout: 45000, polling: 100 });
+      // erst kurz vor dem Einschlag aufnehmen (Ankündigung 3,4 s), damit „Abgewehrt“ vor Sekunde 2 erscheint
+      await A.zoom(19); await A.p.evaluate(() => { __RW.S.hp = __RW.maxHP(); __RW.S.en = 100; });
+      await A.sag('', ''); await A.hook('/_sprites/m_urmammut.png', 'Gebietsboss #4', 'Der Boden bebt.'); await A.warte(1850);
+      await A.start(); await A.kampf(500);
+      await A.hook(null); await A.sag('Gebietsboss #4 · Urmammut', 'Wucht. Jetzt: Abwehr!');
+      await A.p.evaluate(() => document.querySelector('#react [data-a=guard]').click());
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Abgewehrt/.test(t)), null, { timeout: 6000, polling: 30 });
+      await A.sag(null, 'Abgewehrt. Nur ein Bruchteil des Schadens.'); await A.warte(800); await A.kampf(1200);   // Spielmeldung „Abgewehrt“ sichtbar lassen
+      await A.pause();
+      // Schnitt: Leben des Mammuts knapp über 75 % setzen und weiter schlagen, bis Phase 1 „wird wütender“ auslöst
+      await A.p.evaluate(id => { __RW.S.mh[id] = 9030; __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; }, id);
+      await A.schlag(); await A.sag(null, 'Es wird schwächer …'); await A.start();
+      const bis = Date.now() + 6000; while (Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /wütender/.test(t)))) { await A.schlag(); await A.warte(120); }
+      if (!await A.p.evaluate(() => __rwMeld.some(t => /wütender/.test(t)))) throw new Error('keine Wut-Phase');
+      await A.sag(null, 'Angeschlagen wird es wütender. Es greift öfter an.'); await A.kampf(2400);
+      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2000);
+    } },
   // 011 Kreatur der Woche #1: Waldigel (MOBS.igel: friedlich, ab 'dorn', hab 'wg', Beute Fell 40 %)
   igel: { id: '011', datei: '011_reel_kreatur_waldigel.mp4', vorschau: 1.2, kicker: 'Kreatur der Woche #1', folge: 'Folge für<br>Kreatur #2', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
     seed: { lv: 2, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 60, en: 100, inv: {} },

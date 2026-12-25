@@ -1,0 +1,11 @@
+[
+  { "datei": "057_story_rueckblick_woche.jpg", "format": "story", "layout": "liste", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Rückblick · Diese Woche", "titel": "Das war die Woche",
+    "punkte": [
+      { "icon": "✅", "text": "Gebietsboss #3: der Aschedrache" },
+      { "icon": "✅", "text": "Kreatur der Woche #2: der Goblin" },
+      { "icon": "✅", "text": "Pfad-Freitag #2: der Scharfschütze" },
+      { "icon": "✅", "text": "Neu im Feed: Lebensraum Wiese & Feld" }
+    ],
+    "text": "Danke, dass du dabei bist. Dein Lieblingsbeitrag? Gern als Kommentar unter dem Feed." }
+]
