@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/036_pfad_freitag_scharfschuetze.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-25 17:37 MEZ (16:37:04 UTC, autonom, instagram:18007934145033854)
+link: https://www.instagram.com/p/DhYOPXjDQYd/
 ---
 
 ## Ziel

@@ -53,3 +53,5 @@
 | 2026-12-23T16:38:01.419Z | autonom | 054_instagram_story_neu_im_feed_reel_goblin.md | instagram-story:18137317774760009 |
 | 2026-12-24T16:36:56.237Z | autonom | 050_instagram_kreatur_schattenwolf.md | instagram:18664320796011436 |
 | 2026-12-24T16:37:09.572Z | autonom | 051_instagram_story_neu_im_feed_schattenwolf.md | instagram-story:18237172933330522 |
+| 2026-12-25T16:37:04.752Z | autonom | 036_instagram_pfad_freitag2_scharfschuetze.md | instagram:18007934145033854 |
+| 2026-12-25T16:37:17.539Z | autonom | 055_instagram_story_schick_das_scharfschuetze.md | instagram-story:18101878916123966 |
