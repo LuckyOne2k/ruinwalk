@@ -4,7 +4,7 @@ titel: Einzelbild – Pfad-Freitag #2: Bogenschütze → Scharfschütze → Meis
 kanal: instagram
 format: post
 geplant_fuer: Fr 25.12.2026, Feed 17:35 (Serie „Pfad-Freitag“; ursprünglich 18.12., verschoben)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/036_pfad_freitag_scharfschuetze.jpg

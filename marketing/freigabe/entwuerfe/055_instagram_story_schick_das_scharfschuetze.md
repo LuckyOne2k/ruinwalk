@@ -4,7 +4,7 @@ titel: Story – Schick das jemandem: Pfad-Freitag #2 Scharfschütze (zu Beitrag
 kanal: instagram
 format: story
 geplant_fuer: Fr 25.12.2026, direkt nach 036 (Rhythmus Fr „Schick das jemandem, der …“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/055_story_schick_das_scharfschuetze.jpg
