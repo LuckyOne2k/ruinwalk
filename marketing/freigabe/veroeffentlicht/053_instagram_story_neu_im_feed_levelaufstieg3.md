@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/053_story_neu_im_feed_levelaufstieg3.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-26 17:37 MEZ (16:37:43 UTC, autonom, instagram-story:18664895128026104)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18664895128026104)
 ---
 
 ## Ziel

@@ -55,3 +55,5 @@
 | 2026-12-24T16:37:09.572Z | autonom | 051_instagram_story_neu_im_feed_schattenwolf.md | instagram-story:18237172933330522 |
 | 2026-12-25T16:37:04.752Z | autonom | 036_instagram_pfad_freitag2_scharfschuetze.md | instagram:18007934145033854 |
 | 2026-12-25T16:37:17.539Z | autonom | 055_instagram_story_schick_das_scharfschuetze.md | instagram-story:18101878916123966 |
+| 2026-12-26T16:37:27.460Z | autonom | 052_instagram_reel_levelaufstieg_meister.md | instagram-reel:18668485993017134 |
+| 2026-12-26T16:37:43.523Z | autonom | 053_instagram_story_neu_im_feed_levelaufstieg3.md | instagram-story:18664895128026104 |

@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/052_reel_levelaufstieg_meister.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/052_reel_levelaufstieg_meister_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-26 17:37 MEZ (16:37:27 UTC, autonom, instagram-reel:18668485993017134)
+link: https://www.instagram.com/reel/DhazCe_BKEI/
 ---
 
 ## Ziel
