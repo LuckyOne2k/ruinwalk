@@ -4,7 +4,7 @@ titel: Reel – Levelaufstieg #3: Level 30, zweite Pfadstufe (Jäger → Bestien
 kanal: instagram
 format: reel
 geplant_fuer: Sa 26.12.2026, 17:35 (Reel-Tag Sa, Serie Levelaufstieg)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/052_reel_levelaufstieg_meister.mp4

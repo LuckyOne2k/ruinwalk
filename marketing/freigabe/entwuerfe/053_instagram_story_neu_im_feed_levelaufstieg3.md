@@ -4,7 +4,7 @@ titel: Story – Neu im Feed: Levelaufstieg #3 Bestienmeister (zu Reel 052)
 kanal: instagram
 format: story
 geplant_fuer: Sa 26.12.2026, direkt nach 052 (Rhythmus Sa: „Neu im Feed“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/053_story_neu_im_feed_levelaufstieg3.jpg
