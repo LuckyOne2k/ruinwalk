@@ -1,0 +1,21 @@
+[
+  { "datei": "060_werkstatt3_quests.jpg", "format": "post", "layout": "klasse", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Werkstatt #3", "titel": "Jeden Tag neue Aufgaben",
+    "text": "Drei Tagesquests, drei Wochenquests. Belohnung: Erfahrung, Kupfer, manchmal mehr.",
+    "figuren": [
+      {"bild": "items/kraut.png", "name": "Heilkraut"},
+      {"bild": "items/holz.png", "name": "Holz"},
+      {"bild": "items/trank.png", "name": "Heiltrank"},
+      {"bild": "items/kupfer.png", "name": "Kupfer"}
+    ],
+    "chips": ["☀️ Tagesquests", "🌙 Wochenquests"] },
+  { "datei": "062_story_frage_werkstatt3.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_chars.jpg", "logo": true,
+    "kicker": "Werkstatt · Deine Meinung", "titel": "Welche Aufgabe magst du am liebsten?",
+    "text": "Antworte mit A, B oder C unter dem neuen Beitrag.",
+    "optionen": ["Sammeln", "Kämpfen", "Weit laufen"] },
+  { "datei": "063_story_neu_im_feed_reel_riesenkaefer.jpg", "format": "story", "layout": "screenshot", "hintergrund": "assets/bg_login.jpg",
+    "kicker": "Neu im Feed · Reel", "titel": "Kreatur der Woche #3: Riesenkäfer",
+    "text": "Sein Panzer schluckt einen Teil jedes Treffers.",
+    "bild": "marketing/grafiken/entwuerfe/061_reel_kreatur_riesenkaefer_vorschau.jpg",
+    "unterschrift": "Echte Spielgrafik" }
+]
