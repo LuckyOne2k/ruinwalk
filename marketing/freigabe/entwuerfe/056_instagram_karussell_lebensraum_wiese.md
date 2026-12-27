@@ -4,7 +4,7 @@ titel: Karussell für Follower – Lebensraum im Detail: Wiese & Feld
 kanal: instagram
 format: karussell
 geplant_fuer: So 27.12.2026, 17:35 (Karussell für Follower)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/056_lebensraum_wiese_1.jpg (+ _2 bis _5)
