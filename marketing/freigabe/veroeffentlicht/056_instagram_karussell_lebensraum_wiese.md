@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/056_lebensraum_wiese_1.jpg (+ _2 bis _5)
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-27 17:37 MEZ (16:37:41 UTC, autonom, instagram:17964139680281163)
+link: https://www.instagram.com/p/DhdX5rfj4cV/
 ---
 
 ## Ziel
