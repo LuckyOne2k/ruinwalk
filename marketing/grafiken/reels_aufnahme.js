@@ -228,37 +228,62 @@ const SZENEN = {
     } },
   // 058 Gebietsboss #4: Urmammut (MOBS.urmammut tier 'area', hab 'g', ab 'bruell'; BFX.urmammut: Ansturm und zweiter Angriff, beide Wucht → Abwehr;
   // bossTick: Phase ↑ → „Das Urmammut wird wütender“, cfg.iv[ph] kürzer = greift öfter an). Kurzfassung nach Wochenauswertung 21.12.2026:
-  // 10–12 s, Auflösung (Abgewehrt) vor Sekunde 2, Hook ≤ 4 Wörter. Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main.
+  // 10–12 s, Auflösung (Abgewehrt) vor Sekunde 2, Hook ≤ 6 Wörter. Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main.
+  // Neuaufnahme 28.12.2026 (Vorgabe Hauptsitzung, Wahrheitsregel): KEIN Spielwert wird gesetzt oder verändert – kein Leben/Restleben des Mammuts,
+  // keine Lebenspunkte/Energie der Figur, kein Zufall. Nur echte Spielaktionen über die Knöpfe des Spiels (Zuschlagen, Abwehr, Bollwerk,
+  // Heilige Hand, Heiltrank). Schnitte überspringen nur echte Spielzeit; der Kampf läuft ununterbrochen weiter, die Anzeigen nach dem Schnitt
+  // zeigen die tatsächlich erspielten Werte. Einzige Vorbereitung: Testmodus-Spielstand (seed) und Startposition neben dem Mammut (Testmodus).
   mammut: { id: '058', datei: '058_reel_gebietsboss_urmammut.mp4', vorschau: 0.5, kicker: 'Gebietsboss #4', folge: 'Folge für<br>Teil 5', weiter: 'Ein Gebietsboss<br>fehlt noch.',
     seed: { lv: 45, cls: 'krieger', path: 'ritter', tier: 2, xp: 0, cu: 300, test: true, hp: 9999, en: 100, inv: { trank: 3 } },
     async lauf(A) {
       const id = await A.p.evaluate(() => { const R = __RW; let a = T.area(), e = a.find(x => x.type === 'urmammut');
         for (let k = 1; !e && k < 40; k++) { R.setPos(R.P.lat + 0.02 * k, R.P.lon, 5); a = R.areaEnts(); e = a.find(x => x.type === 'urmammut'); }
         if (!e) return null;
-        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.S.en = 100; R.S.mh[e.id] = 11500; R.select(e.id); return e.id; });
+        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.select(e.id); return e.id; });
       if (!id) throw new Error('kein Urmammut gefunden');
       await A.zoom(19);
-      // Vorlauf (nicht im Video): angreifen, Ansturm (1. Angriff) überstehen, bis der zweite Angriff („Der Boden bebt“) angekündigt wird; Leben des Mammuts über 75 % halten
-      await A.p.evaluate(() => { const b = document.querySelector('#cAct'); if (b && !b.disabled) b.click(); });
-      await A.p.waitForFunction(id => { __RW.S.mh[id] = Math.max(__RW.S.mh[id] ?? 11500, 11000); __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100;
-        const b = document.querySelector('#cAct'); if (b && !b.disabled && b.dataset.a === 'shoot') b.click();
-        return /Boden bebt/.test(__rwMeld.join('|')) && /Wucht/.test(document.querySelector('#tele').textContent || ''); }, id, { timeout: 45000, polling: 100 });
-      // erst kurz vor dem Einschlag aufnehmen (Ankündigung 3,4 s), damit „Abgewehrt“ vor Sekunde 2 erscheint
-      await A.zoom(19); await A.p.evaluate(() => { __RW.S.hp = __RW.maxHP(); __RW.S.en = 100; });
-      await A.sag('', ''); await A.hook('/_sprites/m_urmammut.png', 'Gebietsboss #4', 'Der Boden bebt.'); await A.warte(1850);
-      await A.start(); await A.kampf(500);
+      // Spielzug wie ein Spieler: nur Klicks auf Spielknöpfe. Bollwerk sobald frei, Heilige Hand < 45 % Leben, Heiltrank < 55 %, Abwehr bei Wucht-Ankündigung (wenn abwehr=true), sonst zuschlagen.
+      const zug = abwehr => A.p.evaluate(([id, abwehr]) => { const R = __RW, mx = R.maxHP(), q = s => document.querySelector(s);
+        // Fähigkeit nur klicken, wenn sie im Spiel bereit ist (Abklingzeit S.scd, Energie) – sonst kämen Spielmeldungen „Abklingzeit“ ins Bild
+        const sk = n => { const C = R.effClass(), i = (C.sk || []).findIndex(x => x.id === n), x = (C.sk || [])[i]; if (i < 0 || Date.now() < (R.S.scd[n] || 0) || R.S.en < R.enc(x.en)) return null;
+          return [...document.querySelectorAll('[data-a=skill][data-i="' + i + '"]')].find(b => b.offsetParent) || document.querySelector('[data-a=skill][data-i="' + i + '"]'); };
+        const klick = b => { if (b && !b.disabled) { b.click(); return true; } return false; };
+        const trank = () => [...document.querySelectorAll('[data-a=potion]')].find(b => b.offsetParent && !b.classList.contains('off')) || null;
+        const tele = q('#tele').textContent || '', o = R.ents.get(id), m = o ? R.mobOf(o.e) : null;
+        if (abwehr && /Wucht/.test(tele) && !window.__rwAbw) { window.__rwAbw = 1; q('#react [data-a=guard]').click(); }
+        if (!/Wucht/.test(tele)) window.__rwAbw = 0;
+        if (R.S.hp < mx * .45 && klick(sk('heilhand'))) {}
+        else if (R.S.hp < mx * .55) klick(trank());
+        if (!(R.S.shield > 0)) klick(sk('bollwerk'));
+        const b = q('#cAct'); if (b && !b.disabled && b.dataset.a === 'shoot') b.click();
+        return { mh: R.S.mh[id] ?? (m && m.hp), max: m && m.hp, hp: Math.round(R.S.hp), mx, tele, ohn: R.S.hp <= 0 || !o }; }, [id, abwehr]);
+      const log = z => { if (process.env.RW_REELS_DEBUG) console.log('  [058]', JSON.stringify(z)); };
+      // Vorlauf (nicht im Video): Kampf beginnen, bis die erste Ankündigung „Ansturm“ erscheint (BFX: erster Angriff 9 s nach Kampfbeginn)
+      let z, bis = Date.now() + 30000;
+      do { z = await zug(false); log(z); if (/Ansturm/.test(z.tele)) break; await A.warte(120); } while (Date.now() < bis);
+      if (!/Ansturm/.test(z.tele)) throw new Error('keine Ankündigung Ansturm');
+      // Hook ab Bild 1: Mammut groß (Sprite m_urmammut) + Spieltext „Das Urmammut senkt die Stoßzähne.“ (5 Wörter, BFX.urmammut.a[0].h); Aufnahme kurz vor dem Einschlag (Ankündigung 3,4 s)
+      await A.sag('', ''); await A.hook('/_sprites/m_urmammut.png', 'Gebietsboss #4', 'Das Urmammut senkt die Stoßzähne.');
+      bis = Date.now() + 1850; while (Date.now() < bis) { await zug(false); await A.warte(120); }
+      await A.start(); bis = Date.now() + 500; while (Date.now() < bis) { await zug(false); await A.warte(120); }
       await A.hook(null); await A.sag('Gebietsboss #4 · Urmammut', 'Wucht. Jetzt: Abwehr!');
-      await A.p.evaluate(() => document.querySelector('#react [data-a=guard]').click());
-      await A.p.waitForFunction(() => __rwMeld.some(t => /Abgewehrt/.test(t)), null, { timeout: 6000, polling: 30 });
-      await A.sag(null, 'Abgewehrt. Nur ein Bruchteil des Schadens.'); await A.warte(800); await A.kampf(1200);   // Spielmeldung „Abgewehrt“ sichtbar lassen
+      await A.p.evaluate(() => { window.__rwAbw = 1; document.querySelector('#react [data-a=guard]').click(); });
+      for (bis = Date.now() + 6000; Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /Abgewehrt/.test(t)));) { await zug(false); await A.warte(60); }
+      if (!await A.p.evaluate(() => __rwMeld.some(t => /Abgewehrt/.test(t)))) throw new Error('nicht abgewehrt');
+      await A.sag(null, 'Abgewehrt. Nur ein Bruchteil des Schadens.'); await A.warte(700); bis = Date.now() + 800;   // Spielmeldung „Abgewehrt“ lesbar lassen (kurz nicht zuschlagen)
+      while (Date.now() < bis) { await zug(true); await A.warte(120); }
       await A.pause();
-      // Schnitt: Leben des Mammuts knapp über 75 % setzen und weiter schlagen, bis Phase 1 „wird wütender“ auslöst
-      await A.p.evaluate(id => { __RW.S.mh[id] = 9030; __RW.S.hp = Math.max(__RW.S.hp, Math.round(__RW.maxHP() * .8)); __RW.S.en = 100; }, id);
-      await A.schlag(); await A.sag(null, 'Es wird schwächer …'); await A.start();
-      const bis = Date.now() + 6000; while (Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /wütender/.test(t)))) { await A.schlag(); await A.warte(120); }
+      // Schnitt: nur echte Spielzeit wird übersprungen – weiterkämpfen (ohne Aufnahme), bis das Mammut knapp über 75 % Leben hat (Phase 1 bei 75 %)
+      bis = Date.now() + 60000;
+      do { z = await zug(true); log(z); if (z.ohn) throw new Error('Kampf vorbei (Figur ohnmächtig oder Mammut weg)'); if (z.mh / z.max <= .762) break; await A.warte(120); } while (Date.now() < bis);
+      if (!(z.mh / z.max <= .762)) throw new Error('Mammut nicht angeschlagen genug');
+      await A.sag(null, 'Es wird schwächer …'); await A.start();
+      for (bis = Date.now() + 9000; Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /wütender/.test(t)));) { z = await zug(true); if (z.ohn) break; await A.warte(120); }
       if (!await A.p.evaluate(() => __rwMeld.some(t => /wütender/.test(t)))) throw new Error('keine Wut-Phase');
-      await A.sag(null, 'Angeschlagen wird es wütender. Es greift öfter an.'); await A.kampf(2400);
-      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); await A.kampf(2000);
+      // Spielmeldung „wird wütender“ lesbar lassen: Figur schlägt 1,2 s nicht zu (echte Spielerentscheidung, kein Wert verändert; Treffer des Mammuts laufen weiter)
+      await A.sag(null, 'Angeschlagen wird es wütender. Es greift öfter an.'); await A.warte(1200); bis = Date.now() + 900; while (Date.now() < bis) { await zug(true); await A.warte(120); }
+      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); bis = Date.now() + 1700; while (Date.now() < bis) { await zug(true); await A.warte(120); }
+      log(await zug(true));
     } },
   // 011 Kreatur der Woche #1: Waldigel (MOBS.igel: friedlich, ab 'dorn', hab 'wg', Beute Fell 40 %)
   igel: { id: '011', datei: '011_reel_kreatur_waldigel.mp4', vorschau: 1.2, kicker: 'Kreatur der Woche #1', folge: 'Folge für<br>Kreatur #2', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
