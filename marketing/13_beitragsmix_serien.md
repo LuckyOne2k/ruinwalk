@@ -69,6 +69,7 @@ Regeln:
 - **Schluss (ca. 2 s): kurzer Folgen-Hinweis** „Folge für Teil 2“ bzw. „Folge für Kreatur #2“ + Andeutung der nächsten Folge. Erlaubt, weil kein Link und keine Aufforderung zum Spielen/Testen. Badge „In Entwicklung · echte Spielgrafik“.
 - Karte nur ohne echte Orte (Testmodus, ohne Kartenkacheln), Anzeige „Testmodus“ ausgeblendet. Keine Entwickler-Vorschau (`?dev=1`), keine verborgenen Klassen, keine Werte der dritten Stufe.
 - Herstellung: `node marketing/grafiken/reels_aufnahme.js <szene>` (Aufnahme aus dem committeten Stand per Chrome-Screencast, Schnitt mit ffmpeg). Einzelbilder vor der Ablage ansehen.
+- **Nur echte Kämpfe** (Entscheidung Pascal, 28.12.2026): Aufnahme-Skripte setzen oder verändern **keine Spielwerte**, weder Leben, Restleben, Schaden oder Energie noch einen festgelegten Zufall. Gespielt wird nur über die Spielknöpfe. Ein Schnitt darf nur echte Spielzeit überspringen; danach zeigt die Anzeige den tatsächlich erspielten Wert. Erlaubt bleibt der vorbereitete Testmodus-Spielstand (Level, Klasse, Ausrüstung, Startposition). Klappt ein Moment nicht, neu aufnehmen statt nachhelfen; gelingt keine saubere Aufnahme, wird das Reel nicht veröffentlicht. Im Entwurf vermerken, dass kein Wert gesetzt wurde.
 - Nach 7 Tagen: `meta-api.js aufrufe` – Aufrufe, Reichweite und Ø Wiedergabedauer je Reel vergleichen (Ziel: Ø Wiedergabe deutlich über 3 s).
 
 ### Stories
