@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/059_story_neu_im_feed_reel_urmammut.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-28 17:48 MEZ (16:48:52 UTC, autonom, instagram-story:18124027244092405)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18124027244092405)
 ---
 
 ## Ziel

@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/058_reel_gebietsboss_urmammut.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/058_reel_gebietsboss_urmammut_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-28 17:48 MEZ (16:48:33 UTC, autonom, instagram-reel:18132008897478947)
+link: https://www.instagram.com/reel/Dhf949otQXR/
 ---
 
 ## Ziel
