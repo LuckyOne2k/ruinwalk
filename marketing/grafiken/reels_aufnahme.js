@@ -322,25 +322,39 @@ const SZENEN = {
       await A.warte(1300); await A.sag(null, 'Weg ist er. Deine Münzen auch.'); await A.warte(2000);
     } },
   // 061 Kreatur der Woche #3: Riesenkäfer (MOBS.kaefer: aggressiv, ab 'panzer', hab 'wg', Beute Käferpanzer 67 %; strike: panzer → Schaden ×0,65)
-  // Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Auflösung vor Sekunde 2 (Untertitel „Panzer …“ bei ca. 1 s), Hook 4 Wörter, Länge ca. 10–11 s.
+  // Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Auflösung vor Sekunde 2 (Untertitel „Panzer …“ bei ca. 1 s), Hook 4 Wörter, Länge ca. 10–12 s.
+  // Neuaufnahme 29.12.2026 nach der Regel „Nur echte Kämpfe“ (Pascal, 28.12.2026, 13_beitragsmix_serien.md Abschnitt 2): KEIN Spielwert wird gesetzt
+  // oder verändert – kein Leben/Restleben des Käfers, keine Lebenspunkte/Energie der Figur, kein festgelegter Zufall (kein T.rand). Nur Klicks auf
+  // Spielknöpfe (Zuschlagen, ⓘ). Einzige Vorbereitung: Testmodus-Spielstand (seed) und Startposition neben einem vorhandenen Käfer (T.place).
+  // Der Schnitt überspringt nur echte Spielzeit (Kampf läuft ohne Aufnahme weiter). Fällt kein Käferpanzer oder endet der Kampf anders → Fehler, neu aufnehmen.
   kaefer: { id: '061', datei: '061_reel_kreatur_riesenkaefer.mp4', vorschau: 0.5, kicker: 'Kreatur der Woche #3', folge: 'Folge für<br>Kreatur #4', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
     seed: { lv: 3, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 80, en: 100, inv: {} },
     async lauf(A) {
-      const id = await A.p.evaluate(() => { const R = __RW; const id = T.place('kaefer'); if (!id) return null; const e = R.sel; R.setPos(e.lat - 0.00010, e.lon + 0.00004, 5); R.refreshWorld(); R.S.hp = R.maxHP(); R.select(id);
-        T.rand([], .3); return id; });   // Zufall fest: kein kritischer Treffer, Käferpanzer fällt (67 %-Chance, echtes mögliches Ergebnis)
+      const id = await A.p.evaluate(() => { const R = __RW; const id = T.place('kaefer'); if (!id) return null; const e = R.sel; R.setPos(e.lat - 0.00010, e.lon + 0.00004, 5); R.refreshWorld(); R.select(id); return id; });
       if (!id) throw new Error('kein Riesenkäfer gefunden');
+      const lage = () => A.p.evaluate(id => { const R = __RW, o = R.ents.get(id), m = o ? R.mobOf(o.e) : null;
+        return { mh: R.S.mh[id] ?? (m && m.hp), max: m && m.hp, hp: Math.round(R.S.hp), mx: R.maxHP(), weg: !!R.S.cd[id] || !o, ohn: R.S.hp <= 0 }; }, id);
+      const log = z => { if (process.env.RW_REELS_DEBUG) console.log('  [061]', JSON.stringify(z)); };
+      log(await lage());
       // Hook ab Bild 1: Käfer groß (Sprite m_kaefer) + „Der Käfer trägt Panzer.“ (4 Wörter), dazu sofort der erste Schuss
       await A.zoom(19); await A.sag('', ''); await A.hook('/_sprites/m_kaefer.png', 'Kreatur der Woche #3', 'Der Käfer trägt Panzer.'); await A.warte(500);
       await A.start(); await A.schlag(); await A.warte(900);
       await A.hook(null); await A.sag('Kreatur der Woche #3', 'Panzer: Er nimmt weniger Schaden.'); await A.kampf(1700);
       await A.p.evaluate(() => document.querySelector('#card [data-a=info]').click());   // Details im Kampf einblenden (ⓘ)
-      await A.sag(null, 'Lebt im Wald und auf Wiese und Feld.'); await A.warte(2900);
+      await A.sag(null, 'Lebt im Wald und auf Wiese und Feld.'); await A.kampf(2900);
       await A.pause();
-      // Schnitt: Kampf verkürzt (Restleben klein gesetzt, wie bei längeren Kämpfen herausgeschnitten), dann echter letzter Treffer mit Beute
-      await A.p.evaluate(id => { __RW.S.mh[id] = 4; window.__rwMeld.length = 0; T.rand([], .3); }, id);
+      // Schnitt: nur echte Spielzeit wird übersprungen – weiterkämpfen (ohne Aufnahme), bis der Käfer höchstens noch ein Drittel Leben hat
+      let z = await lage(), bis = Date.now() + 60000; log(z);
+      while (Date.now() < bis && !z.weg && !z.ohn && z.mh / z.max > .34) { await A.schlag(); await A.warte(120); z = await lage(); }
+      log(z);
+      if (z.weg || z.ohn || !(z.mh / z.max <= .34)) throw new Error('Schnittpunkt nicht sauber erreicht: ' + JSON.stringify(z));
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; });   // nur die Mitschrift leeren (Spiel unverändert)
       await A.sag(null, 'Beute: oft ein Käferpanzer.'); await A.start();
-      const bis = Date.now() + 5000; while (Date.now() < bis && !await A.p.evaluate(id => !!__RW.S.cd[id], id)) { await A.schlag(); await A.warte(120); }
-      if (!await A.p.evaluate(id => !!__RW.S.cd[id], id)) throw new Error('Riesenkäfer nicht besiegt');
+      bis = Date.now() + 8000; while (Date.now() < bis && !(await lage()).weg) { await A.schlag(); await A.warte(120); }
+      z = await lage(); log(z);
+      if (!z.weg || z.ohn) throw new Error('Riesenkäfer nicht besiegt');
+      const meld = await A.p.evaluate(() => __rwMeld.slice()); log(meld);
+      if (!meld.some(t => /Riesenkäfer besiegt/.test(t) && /Käferpanzer/.test(t))) throw new Error('kein Käferpanzer gefallen – neu aufnehmen');
       await A.warte(2600);
     } },
   // 042 Levelaufstieg #2: Bogenschütze erreicht Level 15 und wählt den Pfad Jäger (UP_LV[0]=15, UPQ[0] „Prüfung der Wege“, PATHS.jaeger.st[0] Jäger, Fähigkeit „Wolf, fass!“).

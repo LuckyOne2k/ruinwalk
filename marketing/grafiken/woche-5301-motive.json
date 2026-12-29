@@ -1,0 +1,30 @@
+[
+ {
+  "datei": "064_kreatur_steinadler.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Kreaturen · Fels & Berg",
+  "titel": "Der Steinadler trifft von fern.",
+  "text": "Er greift aus der Entfernung an, auch wenn du nicht direkt vor ihm stehst. Zurück bleiben Federn, mit Glück eine Nachtfeder.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_steinadler.png", "name": "Steinadler" },
+   { "bild": "items/feder.png", "name": "Feder" },
+   { "bild": "items/nachtfeder.png", "name": "Nachtfeder" }
+  ],
+  "chips": ["💜 Selten", "🎯 Fernangriff", "😡 Aggressiv"]
+ },
+ {
+  "datei": "065_story_neu_im_feed_steinadler.jpg",
+  "format": "story",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_chars.jpg",
+  "kicker": "Neu im Feed · Kreaturen",
+  "titel": "Der Steinadler trifft von fern.",
+  "text": "Ein paar Schritte Abstand helfen hier nicht. Wie gehst du ihn an? Antworten gern unter den Beitrag.",
+  "figuren": [
+   { "bild": "marketing/grafiken/sprites/m_steinadler.png", "name": "Steinadler" }
+  ],
+  "chips": ["🎯 Fernangriff", "⛰️ Fels & Berg"]
+ }
+]

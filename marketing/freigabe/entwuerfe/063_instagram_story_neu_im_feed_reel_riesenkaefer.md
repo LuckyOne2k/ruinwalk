@@ -19,7 +19,7 @@ Bindung: auf das neue Reel „Kreatur der Woche #3: Riesenkäfer“ hinweisen. E
 ## Faktenprüfung
 Geprüft am 27.12.2026 gegen `origin/main:index.html`.
 - Riesenkäfer mit Panzer, nimmt weniger Schaden → `MOBS.kaefer` (`ab:'panzer'`), `ABIL.panzer`, Schadensberechnung `dmg*.65` → live
-- Grafik: Vorschaubild des Reels 061 (echte Spielgrafik, Testmodus ohne Kartenkacheln, Figur Wanderer), Hintergrund `assets/bg_login.jpg`, Motivdatei `marketing/grafiken/werkstatt3-motive.json`, angesehen 27.12.2026. Keine verborgene Klasse, keine echten Orte.
+- Grafik: Vorschaubild des Reels 061 (echte Spielgrafik, Testmodus ohne Kartenkacheln, Figur Wanderer), Hintergrund `assets/bg_login.jpg`, Motivdatei `marketing/grafiken/werkstatt3-motive.json`, am 29.12.2026 aus der Neuaufnahme von 061 (ohne gesetzte Spielwerte) neu gerendert und angesehen. Keine verborgene Klasse, keine echten Orte.
 - Kein Feiertagsbezug, keine Termine, keine Zusagen.
 - Ruin Walk insgesamt → in Entwicklung (Badge, `config.json` `spiel_oeffentlich: false`)
 
