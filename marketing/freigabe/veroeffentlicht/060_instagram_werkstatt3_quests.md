@@ -4,13 +4,13 @@ titel: Einzelbild – Werkstatt #3: Tages- und Wochenquests
 kanal: instagram
 format: post
 geplant_fuer: Di 29.12.2026, 17:35 (Serie Werkstatt)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/060_werkstatt3_quests.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-29 17:36 MEZ (16:36:32 UTC, autonom, instagram:18083762861752697)
+link: https://www.instagram.com/p/DhihW96gJ90/
 ---
 
 ## Ziel

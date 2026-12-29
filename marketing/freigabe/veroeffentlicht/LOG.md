@@ -61,3 +61,5 @@
 | 2026-12-27T16:37:53.140Z | autonom | 057_instagram_story_rueckblick_woche.md | instagram-story:18114271958191428 |
 | 2026-12-28T16:48:33.437Z | autonom | 058_instagram_reel_gebietsboss_urmammut.md | instagram-reel:18132008897478947 |
 | 2026-12-28T16:48:52.829Z | autonom | 059_instagram_story_neu_im_feed_reel_urmammut.md | instagram-story:18124027244092405 |
+| 2026-12-29T16:36:32.145Z | autonom | 060_instagram_werkstatt3_quests.md | instagram:18083762861752697 |
+| 2026-12-29T16:36:44.296Z | autonom | 062_instagram_story_frage_werkstatt3.md | instagram-story:18123160354803211 |

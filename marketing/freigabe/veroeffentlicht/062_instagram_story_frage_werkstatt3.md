@@ -4,13 +4,13 @@ titel: Story – Frage zu Werkstatt #3 (Welche Aufgabe magst du am liebsten?)
 kanal: instagram
 format: story
 geplant_fuer: Di 29.12.2026, direkt nach Einzelbild 060 (Rhythmus Di: Frage an die Community)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/062_story_frage_werkstatt3.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-29 17:36 MEZ (16:36:44 UTC, autonom, instagram-story:18123160354803211)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18123160354803211)
 ---
 
 ## Ziel
