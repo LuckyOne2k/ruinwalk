@@ -64,3 +64,4 @@
 | 2026-12-29T16:36:32.145Z | autonom | 060_instagram_werkstatt3_quests.md | instagram:18083762861752697 |
 | 2026-12-29T16:36:44.296Z | autonom | 062_instagram_story_frage_werkstatt3.md | instagram-story:18123160354803211 |
 | 2026-12-30T16:37:15.672Z | autonom | 061_instagram_reel_kreatur_riesenkaefer.md | instagram-reel:18094338533283387 |
+| 2026-12-30T16:37:49.344Z | autonom | 063_instagram_story_neu_im_feed_reel_riesenkaefer.md | instagram-story:18123737294102509 |

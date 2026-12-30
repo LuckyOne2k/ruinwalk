@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/063_story_neu_im_feed_reel_riesenkaefer.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-30 17:37 MEZ (16:37:49 UTC, autonom, instagram-story:18123737294102509)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18123737294102509)
 ---
 
 ## Ziel
