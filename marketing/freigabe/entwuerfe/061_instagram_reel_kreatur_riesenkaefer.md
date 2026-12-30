@@ -4,7 +4,7 @@ titel: Reel – Kreatur der Woche #3: Riesenkäfer (Panzer)
 kanal: instagram
 format: reel
 geplant_fuer: Mi 30.12.2026, 17:35 (Reel-Tag Mi, Serie Kreatur der Woche)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/061_reel_kreatur_riesenkaefer.mp4
