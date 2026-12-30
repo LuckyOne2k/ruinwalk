@@ -1,0 +1,22 @@
+[
+  { "datei": "066_pfad_freitag_feuermagier.jpg", "format": "post", "layout": "klasse", "hintergrund": "assets/bg_create.jpg",
+    "kicker": "Pfad-Freitag #3 · Magier", "titel": "Feuermagier → Pyromant → ???",
+    "text": "Der Pfad für Brand und Schaden. Stufe drei bleibt geheim.",
+    "figuren": [
+      { "bild": "figs/pyromant.png", "name": "Pyromant · Level 30" },
+      { "bild": "figs/feuermagier.png", "name": "Feuermagier · Level 15" },
+      { "bild": "figs/magier.png", "name": "Magier · Level 5" }
+    ],
+    "chips": ["🔥 Flammenwelle", "🌋 Inferno", "❓ Verborgene Klasse"]
+  },
+  { "datei": "067_story_schick_das_feuermagier.jpg", "format": "story", "layout": "klasse", "hintergrund": "assets/bg_chars.jpg",
+    "kicker": "Neu im Feed · Pfad-Freitag #3",
+    "titel": "Wer löst alles mit Feuer?",
+    "text": "Schick das jemandem, der immer Feuer und Flamme ist. Antworten gern unter den Beitrag.",
+    "figuren": [
+      { "bild": "figs/feuermagier.png", "name": "Feuermagier" },
+      { "bild": "figs/magier.png", "name": "Magier" }
+    ],
+    "chips": ["🔥 Flammenwelle", "🌋 Inferno", "❓ Verborgene Klasse"]
+  }
+]
