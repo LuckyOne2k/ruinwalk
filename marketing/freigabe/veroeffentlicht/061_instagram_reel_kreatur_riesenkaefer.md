@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/061_reel_kreatur_riesenkaefer.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/061_reel_kreatur_riesenkaefer_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-30T16:37:06Z (17:37 Berlin), instagram-reel:18094338533283387
+link: https://www.instagram.com/reel/DhlGLpFtCdP/
 ---
 
 ## Ziel

@@ -4,7 +4,7 @@ titel: Story – Neu im Feed: Reel 061 (Kreatur der Woche #3 Riesenkäfer)
 kanal: instagram
 format: story
 geplant_fuer: Mi 30.12.2026, direkt nach Reel 061 (Rhythmus Mi: „Neu im Feed“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/063_story_neu_im_feed_reel_riesenkaefer.jpg
