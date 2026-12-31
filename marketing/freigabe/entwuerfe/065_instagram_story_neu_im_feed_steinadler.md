@@ -4,7 +4,7 @@ titel: Story – Neu im Feed: Kreaturen, der Steinadler (Hinweis auf 064)
 kanal: instagram
 format: story
 geplant_fuer: Do 31.12.2026, direkt nach Einzelbild 064 (Rhythmus Do: Hinweis auf den Beitrag)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/065_story_neu_im_feed_steinadler.jpg
