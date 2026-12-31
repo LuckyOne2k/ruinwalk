@@ -357,6 +357,62 @@ const SZENEN = {
       if (!meld.some(t => /Riesenkäfer besiegt/.test(t) && /Käferpanzer/.test(t))) throw new Error('kein Käferpanzer gefallen – neu aufnehmen');
       await A.warte(2600);
     } },
+  // 068 Aus Ast und Stein #1: Ast, Kleiner Stein, Ranke sammeln → Holzfälleraxt herstellen (RECIPES axt: stock 3, stein 2, ranke 2) → Baum fällen (NODES.baum tool 'holz', drop holz).
+  // Regel „Nur echte Kämpfe/Spielaktionen“ (Pascal, 28.12.2026): KEIN Spielwert wird gesetzt – kein Inventar, keine Energie, kein Zufall (kein T.rand).
+  // Nur Klicks auf Spielknöpfe (Einsammeln, Herstellen). Ortswechsel zwischen Fundorten per setPos = dasselbe wie Tippen auf die Karte im Testmodus
+  // (index.html: map.on('click') → setPos bei S.test). Schnitte überspringen nur echte Spielzeit (weitere Sammelvorgänge ohne Aufnahme).
+  // Spielstand: frischer Wanderer Level 1, leeres Inventar. Auflösung (Axt hergestellt) vor Sekunde 2, Hook 4 Wörter. Stand: RW_REELS_STAND=origin/main.
+  ast: { id: '068', datei: '068_reel_ast_und_stein_axt.mp4', vorschau: 0.5, kicker: 'Aus Ast und Stein #1', folge: 'Folge für<br>Teil 2', weiter: 'Aus Holz und Stein<br>wird die Spitzhacke.',
+    seed: { lv: 1, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 60, en: 100, inv: {} },
+    async lauf(A) {
+      // nächsten noch nicht gesammelten Fundort des Typs suchen und daneben stellen (wie Kartentippen im Testmodus)
+      // nur Fundorte ohne aggressive Kreatur im Umkreis von 120 m (sonst unterbricht ein Angriff die Szene; Spiel unverändert)
+      const geh = typ => A.p.evaluate(typ => { const R = __RW;
+        const ruhig = n => { for (let ex = -1; ex <= 1; ex++) for (let ey = -1; ey <= 1; ey++) for (const o of R.cellEnts(Math.floor(n.lon / R.DLON) + ex, Math.floor(n.lat / R.DLAT) + ey)) {
+          if (o.kind !== 'mob') continue; const m = R.mobOf(o); if (!m || !m.ag) continue;
+          if (Math.hypot((o.lat - n.lat) * 111320, (o.lon - n.lon) * 111320 * Math.cos(n.lat * Math.PI / 180)) < 120) return false; } return true; };
+        const cx0 = Math.floor(10.8978 / R.DLON), cy0 = Math.floor(48.3705 / R.DLAT);
+        for (let r = 0; r < 60; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          for (const e of R.cellEnts(cx0 + dx, cy0 + dy)) if (e.kind === 'node' && e.type === typ && !R.S.cd[e.id] && ruhig(e)) { R.setPos(e.lat - 0.00010, e.lon + 0.00004, 5); R.refreshWorld(); R.select(e.id); return e.id; } }
+        return null; }, typ);
+      const ein = () => A.p.evaluate(() => { const b = document.querySelector('#cAct'); if (b && !b.disabled && b.dataset.a === 'collect') { b.click(); return true; } return false; });
+      const inv = k => A.p.evaluate(k => __RW.S.inv[k] || 0, k);
+      const log = z => { if (process.env.RW_REELS_DEBUG) console.log('  [068]', JSON.stringify(z)); };
+      const sammle = async (typ, soll) => { while (await inv(typ) < soll - 1) { if (!await geh(typ)) throw new Error('kein Fundort ' + typ); await A.zoom(19); await A.warte(150); if (!await ein()) throw new Error('Einsammeln nicht möglich: ' + typ); await A.warte(150); } };
+      // Vorlauf (nicht im Video): echtes Sammeln, bis je Material genau ein Fund fehlt
+      await sammle('stock', 3); await sammle('stein', 2); await sammle('ranke', 2); log({ stock: await inv('stock'), stein: await inv('stein'), ranke: await inv('ranke') });
+      // Hook ab Bild 1: Holzfälleraxt groß (items/axt.png) + „Aus Ast wird Axt.“ (4 Wörter), sofort der erste Fund
+      // alte Meldung aus dem Vorlauf ausblenden lassen (Spiel blendet nach 2,6 s aus), damit Bild 1 keine fremde Meldung zeigt
+      await A.p.waitForFunction(() => !document.querySelector('#toast').classList.contains('show'), null, { timeout: 5000, polling: 50 }); await A.warte(300);
+      if (!await geh('stock')) throw new Error('kein Ast'); await A.zoom(19);
+      // Tafel etwas tiefer, damit die Spielmeldungen oben („+2 Stock“) sichtbar bleiben
+      await A.sag('', ''); await A.hook('/items/axt.png', 'Aus Ast und Stein #1', 'Aus Ast wird Axt.'); await A.p.evaluate(() => { document.getElementById('rwH').style.top = '112px'; }); await A.warte(400);
+      await A.start(); await A.warte(300); if (!await ein()) throw new Error('Ast nicht gesammelt'); await A.warte(320); await A.pause();
+      if (!await geh('stein')) throw new Error('kein Stein'); await A.zoom(19); await A.warte(200);
+      await A.start(); await A.warte(230); if (!await ein()) throw new Error('Stein nicht gesammelt'); await A.warte(270); await A.pause();
+      if (!await geh('ranke')) throw new Error('keine Ranke'); await A.zoom(19); await A.warte(200);
+      await A.start(); await A.warte(230); if (!await ein()) throw new Error('Ranke nicht gesammelt'); await A.warte(270); await A.pause();
+      log({ stock: await inv('stock'), stein: await inv('stein'), ranke: await inv('ranke') });
+      if (await inv('stock') < 3 || await inv('stein') < 2 || await inv('ranke') < 2) throw new Error('Material reicht nicht – neu aufnehmen');
+      // Herstellen-Fenster, Rezept Holzfälleraxt, echter Klick auf „Herstellen“
+      await A.hook(null); await A.sag('', '');
+      await A.p.evaluate(() => { document.querySelector('#nav [data-s=craft]').click(); }); await A.warte(500);
+      await A.p.evaluate(() => document.querySelector('[data-a=craft][data-id=axt]').closest('.rec').scrollIntoView({ block: 'center' })); await A.warte(300);
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; }); await A.start(); await A.warte(150);
+      await A.p.evaluate(() => { const b = document.querySelector('[data-a=craft][data-id=axt]'); if (!b || b.disabled) throw new Error('Herstellen gesperrt'); b.click(); });
+      await A.p.waitForFunction(() => (__RW.S.tools || []).some(t => t.id === 'axt'), null, { timeout: 3000, polling: 30 });   // Meldung „hergestellt“ wird sofort von „Quest geschafft“ abgelöst → echten Werkzeugbestand prüfen
+      await A.sag('Aus Ast und Stein #1', 'Holzfälleraxt hergestellt.');
+      await A.warte(1700); await A.pause();
+      // Baum fällen mit der neuen Axt
+      await A.p.evaluate(() => { const x = document.querySelector('#sheet [data-a=shx]'); if (x) x.click(); }); await A.warte(300);
+      if (!await geh('baum')) throw new Error('kein Baum'); await A.zoom(19); await A.warte(300);
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; });
+      await A.sag('Aus Ast und Stein #1', 'Mit der Axt fällst du Bäume.'); await A.start(); await A.warte(800);
+      if (!await ein()) throw new Error('Baum nicht gefällt');
+      await A.p.waitForFunction(() => __rwMeld.some(t => /Holz/.test(t)), null, { timeout: 3000, polling: 30 });
+      await A.warte(1500);
+      await A.sag(null, 'Holz brauchst du für die Spitzhacke.'); await A.warte(2500);
+    } },
   // 042 Levelaufstieg #2: Bogenschütze erreicht Level 15 und wählt den Pfad Jäger (UP_LV[0]=15, UPQ[0] „Prüfung der Wege“, PATHS.jaeger.st[0] Jäger, Fähigkeit „Wolf, fass!“).
   // Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Keine Erfahrungszahlen im Bild (XP-Kurve nicht öffentlich), keine dritte Stufe (nur „❓“ aus der Pfadliste).
   pfad: { id: '042', datei: '042_reel_levelaufstieg_pfad.mp4', vorschau: 0.5, kicker: 'Levelaufstieg #2', folge: 'Folge für<br>Teil 3', weiter: 'Level 30:<br>die zweite Pfadstufe.',
