@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/064_kreatur_steinadler.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-31T16:36:41Z (17:36 Berlin), instagram:18145511569624452
+link: https://www.instagram.com/p/Dhnq-YVldRV/
 ---
 
 ## Ziel

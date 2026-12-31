@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/065_story_neu_im_feed_steinadler.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2026-12-31 17:36 MEZ (16:36:57 UTC, autonom, instagram-story:17926446279521296)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:17926446279521296)
 ---
 
 ## Ziel
