@@ -67,3 +67,5 @@
 | 2026-12-30T16:37:49.344Z | autonom | 063_instagram_story_neu_im_feed_reel_riesenkaefer.md | instagram-story:18123737294102509 |
 | 2026-12-31T16:36:44.385Z | autonom | 064_instagram_kreatur_steinadler.md | instagram:18145511569624452 |
 | 2026-12-31T16:36:57.178Z | autonom | 065_instagram_story_neu_im_feed_steinadler.md | instagram-story:17926446279521296 |
+| 2027-01-01T16:36:45.820Z | autonom | 066_instagram_pfad_freitag3_feuermagier.md | instagram:18129041129002128 |
+| 2027-01-01T16:36:59.501Z | autonom | 067_instagram_story_schick_das_feuermagier.md | instagram-story:18116455088240104 |

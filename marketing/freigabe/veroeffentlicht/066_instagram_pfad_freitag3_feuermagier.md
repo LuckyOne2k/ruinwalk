@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/066_pfad_freitag_feuermagier.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2027-01-01 17:36 MEZ (16:36:45 UTC, autonom, instagram:18129041129002128)
+link: https://www.instagram.com/p/DhqPxZvj7xa/
 ---
 
 ## Ziel

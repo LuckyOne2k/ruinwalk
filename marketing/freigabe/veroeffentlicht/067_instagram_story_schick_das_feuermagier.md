@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/067_story_schick_das_feuermagier.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2027-01-01 17:36 MEZ (16:36:59 UTC, autonom, instagram-story:18116455088240104)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18116455088240104)
 ---
 
 ## Ziel
