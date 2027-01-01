@@ -4,7 +4,7 @@ titel: Story – Schick das jemandem: Pfad-Freitag #3 Feuermagier (zu Beitrag 06
 kanal: instagram
 format: story
 geplant_fuer: Fr 01.01.2027, direkt nach 066 (Rhythmus Fr „Schick das jemandem, der …“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/067_story_schick_das_feuermagier.jpg

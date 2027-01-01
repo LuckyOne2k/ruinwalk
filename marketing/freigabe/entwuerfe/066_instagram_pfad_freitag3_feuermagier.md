@@ -4,7 +4,7 @@ titel: Einzelbild – Pfad-Freitag #3: Magier → Feuermagier → Pyromant → ?
 kanal: instagram
 format: post
 geplant_fuer: Fr 01.01.2027, Feed 17:35 (Serie „Pfad-Freitag“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/066_pfad_freitag_feuermagier.jpg
