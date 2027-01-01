@@ -1,0 +1,13 @@
+[
+  { "datei": "071_story_rueckblick_woche.jpg", "format": "story", "layout": "liste", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Rückblick · Diese Woche", "titel": "Das war die Woche",
+    "punkte": [
+      { "icon": "✅", "text": "Gebietsboss #4: das Urmammut" },
+      { "icon": "✅", "text": "Werkstatt #3: Tages- und Wochenquests" },
+      { "icon": "✅", "text": "Kreatur der Woche #3: der Riesenkäfer" },
+      { "icon": "✅", "text": "Kreaturen: der Steinadler" },
+      { "icon": "✅", "text": "Pfad-Freitag #3: der Feuermagier" },
+      { "icon": "✅", "text": "Neu im Feed: Lebensraum Wald" }
+    ],
+    "text": "Danke, dass du dabei bist. Dein Lieblingsbeitrag? Gern als Kommentar unter dem Feed." }
+]

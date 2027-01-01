@@ -285,6 +285,65 @@ const SZENEN = {
       await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); bis = Date.now() + 1700; while (Date.now() < bis) { await zug(true); await A.warte(120); }
       log(await zug(true));
     } },
+  // 072 Gebietsboss #5: Uralter Baumriese (MOBS.baumriese tier 'area', hab 'w', ab 'heil'; BFX.baumriese: „🌿 Wurzeln“, Zauber → ⚡ Unterbrechen,
+  // sonst hängst du fest (bossResolve: myStun 3,5 s); bossTick: Phase 1 bei 75 % Leben → „🌱 Sprösslinge wachsen!“, bf.adds=3 heilen den Riesen, jeder
+  // Treffer besiegt einen Spross (strike: bf0.adds--)). Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Aufbau wie 058.
+  // Nur echte Kämpfe (Pascal, 28.12.2026): KEIN Spielwert wird gesetzt oder verändert – kein Leben/Restleben des Riesen, keine Lebenspunkte/Energie
+  // der Figur, kein Zufall (auch der Störschlag würfelt echt; daneben → erneut klicken wie ein Spieler). Nur Klicks auf Spielknöpfe. Schnitte
+  // überspringen nur echte Spielzeit. Einzige Vorbereitung: Testmodus-Spielstand (seed wie 058) und Startposition neben dem Riesen (Testmodus).
+  riese: { id: '072', datei: '072_reel_gebietsboss_baumriese.mp4', vorschau: 0.5, kicker: 'Gebietsboss #5', folge: 'Folge für<br>mehr', weiter: 'Fünf Gebietsbosse.<br>Alle gezeigt.',
+    seed: { lv: 45, cls: 'krieger', path: 'ritter', tier: 2, xp: 0, cu: 300, test: true, hp: 9999, en: 100, inv: { trank: 3 } },
+    async lauf(A) {
+      const id = await A.p.evaluate(() => { const R = __RW; let a = T.area(), e = a.find(x => x.type === 'baumriese');
+        for (let k = 1; !e && k < 60; k++) { R.setPos(R.P.lat + 0.02 * k, R.P.lon, 5); a = R.areaEnts(); e = a.find(x => x.type === 'baumriese'); }
+        if (!e) return null;
+        R.setPos(e.lat - 0.00013, e.lon + 0.00006, 5); R.refreshWorld(); R.select(e.id); return e.id; });
+      if (!id) throw new Error('kein Uralter Baumriese gefunden');
+      await A.zoom(19);
+      // Spielzug wie 058; dazu bei Ankündigung „Wurzeln“ (Zauber) ⚡ Unterbrechen klicken, solange nicht ✅ (höchstens alle 450 ms, damit die Spielmeldung lesbar bleibt)
+      const zug = intr => A.p.evaluate(([id, intr]) => { const R = __RW, mx = R.maxHP(), q = s => document.querySelector(s);
+        const sk = n => { const C = R.effClass(), i = (C.sk || []).findIndex(x => x.id === n), x = (C.sk || [])[i]; if (i < 0 || Date.now() < (R.S.scd[n] || 0) || R.S.en < R.enc(x.en)) return null;
+          return [...document.querySelectorAll('[data-a=skill][data-i="' + i + '"]')].find(b => b.offsetParent) || document.querySelector('[data-a=skill][data-i="' + i + '"]'); };
+        const klick = b => { if (b && !b.disabled) { b.click(); return true; } return false; };
+        const trank = () => [...document.querySelectorAll('[data-a=potion]')].find(b => b.offsetParent && !b.classList.contains('off')) || null;
+        const tele = q('#tele').textContent || '', o = R.ents.get(id), m = o ? R.mobOf(o.e) : null;
+        // ✅ im Telegraphen ist ein Bild-Emoji (nicht im Text) – Erfolg daher an der Spielmeldung erkennen, sonst käme „Du hast schon reagiert“ ins Bild
+        if (!/Wurzeln/.test(tele)) window.__rwIntrOk = 0;
+        else if (intr && !window.__rwIntrOk && Date.now() - (window.__rwIntrT || 0) > 450) { window.__rwIntrT = Date.now(); q('#react [data-a=intr]').click();
+          if (/sitzt|schon reagiert/.test(q('#toast').textContent || '')) window.__rwIntrOk = 1; }
+        if (R.S.hp < mx * .45 && klick(sk('heilhand'))) {}
+        else if (R.S.hp < mx * .55) klick(trank());
+        if (!(R.S.shield > 0)) klick(sk('bollwerk'));
+        const b = q('#cAct'); if (b && !b.disabled && b.dataset.a === 'shoot') b.click();
+        return { mh: R.S.mh[id] ?? (m && m.hp), max: m && m.hp, hp: Math.round(R.S.hp), mx, tele, ohn: R.S.hp <= 0 || !o }; }, [id, intr]);
+      const log = z => { if (process.env.RW_REELS_DEBUG) console.log('  [072]', JSON.stringify(z)); };
+      // Vorlauf (nicht im Video): Kampf beginnen, bis die erste Ankündigung „Wurzeln“ erscheint (erster Spezialangriff 9 s nach Kampfbeginn)
+      let z, bis = Date.now() + 30000;
+      do { z = await zug(false); log(z); if (/Wurzeln/.test(z.tele)) break; await A.warte(120); } while (Date.now() < bis);
+      if (!/Wurzeln/.test(z.tele)) throw new Error('keine Ankündigung Wurzeln');
+      // Hook ab Bild 1: Riese groß (Sprite m_baumriese) + Spieltext „Wurzeln brechen aus dem Boden.“ (5 Wörter, BFX.baumriese.a[0].h)
+      await A.sag('', ''); await A.hook('/_sprites/m_baumriese.png', 'Gebietsboss #5', 'Wurzeln brechen aus dem Boden.');
+      bis = Date.now() + 1500; while (Date.now() < bis) { await zug(false); await A.warte(120); }
+      await A.start(); bis = Date.now() + 500; while (Date.now() < bis) { await zug(false); await A.warte(120); }
+      await A.hook(null); await A.sag('Gebietsboss #5 · Uralter Baumriese', 'Zauber. Jetzt: Unterbrechen!');
+      for (bis = Date.now() + 6000; Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /Unterbrochen!|festhängst|hängst in den Wurzeln/.test(t)));) { await zug(true); await A.warte(60); }
+      if (!await A.p.evaluate(() => __rwMeld.some(t => /Unterbrochen!/.test(t)))) throw new Error('nicht unterbrochen – neu aufnehmen');
+      await A.sag(null, 'Unterbrochen. Die Wurzeln bleiben im Boden.'); await A.warte(700); bis = Date.now() + 800;   // Spielmeldung lesbar lassen
+      while (Date.now() < bis) { await zug(true); await A.warte(120); }
+      await A.pause();
+      // Schnitt: nur echte Spielzeit wird übersprungen – weiterkämpfen (ohne Aufnahme), bis der Riese knapp über 75 % Leben hat (Phase 1 bei 75 %)
+      bis = Date.now() + 90000;
+      do { z = await zug(true); log(z); if (z.ohn) throw new Error('Kampf vorbei (Figur ohnmächtig oder Riese weg)'); if (z.mh / z.max <= .762) break; await A.warte(120); } while (Date.now() < bis);
+      if (!(z.mh / z.max <= .762)) throw new Error('Riese nicht angeschlagen genug');
+      await A.sag(null, 'Er wird schwächer …'); await A.start();
+      for (bis = Date.now() + 9000; Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /Sprösslinge wachsen/.test(t)));) { z = await zug(true); if (z.ohn) break; await A.warte(120); }
+      if (!await A.p.evaluate(() => __rwMeld.some(t => /Sprösslinge wachsen/.test(t)))) throw new Error('keine Sprösslinge');
+      // Spielmeldung lesbar lassen: Figur schlägt 1,2 s nicht zu (echte Spielerentscheidung, kein Wert verändert)
+      await A.sag(null, 'Sprösslinge heilen ihn. Erst sie besiegen!'); await A.warte(1200);
+      for (bis = Date.now() + 3500; Date.now() < bis && !await A.p.evaluate(() => __rwMeld.some(t => /Spross besiegt \(0/.test(t)));) { await zug(true); await A.warte(120); }
+      await A.sag(null, 'Fünf Gebietsbosse, jeder mit eigener Mechanik.'); bis = Date.now() + 1700; while (Date.now() < bis) { await zug(true); await A.warte(120); }
+      log(await zug(true));
+    } },
   // 011 Kreatur der Woche #1: Waldigel (MOBS.igel: friedlich, ab 'dorn', hab 'wg', Beute Fell 40 %)
   igel: { id: '011', datei: '011_reel_kreatur_waldigel.mp4', vorschau: 1.2, kicker: 'Kreatur der Woche #1', folge: 'Folge für<br>Kreatur #2', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
     seed: { lv: 2, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 60, en: 100, inv: {} },

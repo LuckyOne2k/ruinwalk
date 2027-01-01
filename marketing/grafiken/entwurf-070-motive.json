@@ -1,0 +1,76 @@
+[
+ {
+  "datei": "070_lebensraum_wald_1.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Lebensraum · Wald",
+  "titel": "Wer lebt unter den Bäumen?",
+  "text": "Echte Kartendaten entscheiden, wo du bist. Im Wald warten diese Kreaturen.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_keiler.png", "name": "Wildkeiler"},
+   {"bild": "marketing/grafiken/sprites/m_waldspinne.png", "name": "Waldspinne"},
+   {"bild": "marketing/grafiken/sprites/m_eichhoernchen.png", "name": "Eichhörnchen"}
+  ],
+  "chips": ["🌲 Wald", "Wischen →"]
+ },
+ {
+  "datei": "070_lebensraum_wald_2.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wald · 1",
+  "titel": "Nur ein Rascheln im Laub.",
+  "text": "Das Eichhörnchen greift nie an, es rennt vor dir davon. Manchmal bleibt ein Fell.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_eichhoernchen.png", "name": "Eichhörnchen"},
+   {"bild": "items/fell.png", "name": "Fell"}
+  ],
+  "chips": ["💨 Scheu"]
+ },
+ {
+  "datei": "070_lebensraum_wald_3.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wald · 2",
+  "titel": "Fäden zwischen den Stämmen.",
+  "text": "Die Waldspinne kann dich vergiften. Manchmal bleibt eine Giftdrüse.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_waldspinne.png", "name": "Waldspinne"},
+   {"bild": "items/gift.png", "name": "Giftdrüse"}
+  ],
+  "chips": ["☠️ Gift", "😡 Aggressiv"]
+ },
+ {
+  "datei": "070_lebensraum_wald_4.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wald · 3",
+  "titel": "Angeschlagen wird er wütend.",
+  "text": "Fast besiegt, schlägt der Wildkeiler härter zu. Oft bleibt ein Eberhauer, mit Glück ein Fell.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_keiler.png", "name": "Wildkeiler"},
+   {"bild": "items/hauer.png", "name": "Eberhauer"},
+   {"bild": "items/fell.png", "name": "Fell"}
+  ],
+  "chips": ["😤 Wut", "😡 Aggressiv"]
+ },
+ {
+  "datei": "070_lebensraum_wald_5.jpg",
+  "format": "post",
+  "layout": "klasse",
+  "hintergrund": "assets/bg_create.jpg",
+  "kicker": "Wald · weiter draußen",
+  "titel": "Je tiefer, desto gefährlicher.",
+  "text": "Selten der Nachtkauz, ab Gebietsstufe 2 der Urkeiler, ab Stufe 3 der Waldtyrann, ab Stufe 4 der Uralte Baumriese.",
+  "figuren": [
+   {"bild": "marketing/grafiken/sprites/m_baumriese.png", "name": "Uralter Baumriese"},
+   {"bild": "marketing/grafiken/sprites/m_waldtyrann.png", "name": "Waldtyrann"},
+   {"bild": "marketing/grafiken/sprites/m_urkeiler.png", "name": "Urkeiler"},
+   {"bild": "marketing/grafiken/sprites/m_nachtkauz.png", "name": "Nachtkauz"}
+  ],
+  "chips": ["💜 Selten", "⭐ Elite", "👹 Boss", "👑 Gebietsboss"]
+ }
+]
