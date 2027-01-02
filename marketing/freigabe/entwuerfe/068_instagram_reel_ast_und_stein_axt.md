@@ -4,7 +4,7 @@ titel: Reel – Aus Ast und Stein #1: Holzfälleraxt
 kanal: instagram
 format: reel
 geplant_fuer: Sa 02.01.2027, 17:35 (Reel-Tag Sa, Serie Aus Ast und Stein)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 video: marketing/grafiken/entwuerfe/068_reel_ast_und_stein_axt.mp4

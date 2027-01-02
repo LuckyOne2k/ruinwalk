@@ -4,7 +4,7 @@ titel: Story – Neu im Feed: Reel Aus Ast und Stein #1 (Hinweis auf 068)
 kanal: instagram
 format: story
 geplant_fuer: Sa 02.01.2027, direkt nach Reel 068 (Rhythmus Sa: „Neu im Feed“)
-status: entwurf
+status: autonom
 freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/069_story_neu_im_feed_reel_ast_und_stein.jpg
