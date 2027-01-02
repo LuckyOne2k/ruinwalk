@@ -416,6 +416,42 @@ const SZENEN = {
       if (!meld.some(t => /Riesenkäfer besiegt/.test(t) && /Käferpanzer/.test(t))) throw new Error('kein Käferpanzer gefallen – neu aufnehmen');
       await A.warte(2600);
     } },
+  // 076 Kreatur der Woche #4: Blutegel (MOBS.blutegel: aggressiv, ab 'saug', hab 's', Beute Schuppenhaut 40 %; monsterHit: saug → heilt sich um die Hälfte des Treffers, Meldung „🩸 saugt N“)
+  // Aufnahme aus dem Live-Stand: RW_REELS_STAND=origin/main. Regel „Nur echte Kämpfe“ (Pascal, 28.12.2026): KEIN Spielwert wird gesetzt oder verändert –
+  // kein Leben des Egels, keine Lebenspunkte/Energie der Figur, kein festgelegter Zufall (kein T.rand). Nur Klicks auf Spielknöpfe (Zuschlagen, ⓘ) und Warten.
+  // Einzige Vorbereitung: Testmodus-Spielstand (seed) und Startposition neben einem vorhandenen Blutegel (T.place). Schnitte überspringen nur echte Spielzeit.
+  // Kein Aussaugen zu sehen, kein Sieg oder keine Schuppenhaut → Fehler, neu aufnehmen.
+  egel: { id: '076', datei: '076_reel_kreatur_blutegel.mp4', vorschau: 0.5, kicker: 'Kreatur der Woche #4', folge: 'Folge für<br>Kreatur #5', weiter: 'Jede Woche eine neue<br>Kreatur aus Ruin Walk.',
+    seed: { lv: 3, cls: 'wanderer', xp: 0, cu: 40, test: true, hp: 80, en: 100, inv: {} },
+    async lauf(A) {
+      const id = await A.p.evaluate(() => { const R = __RW; const id = T.place('blutegel'); if (!id) return null; const e = R.sel; R.setPos(e.lat - 0.00010, e.lon + 0.00004, 5); R.refreshWorld(); R.select(id); return id; });
+      if (!id) throw new Error('kein Blutegel gefunden');
+      const lage = () => A.p.evaluate(id => { const R = __RW, o = R.ents.get(id), m = o ? R.mobOf(o.e) : null;
+        return { mh: R.S.mh[id] ?? (m && m.hp), max: m && m.hp, hp: Math.round(R.S.hp), weg: !!R.S.cd[id] || !o, ohn: R.S.hp <= 0 }; }, id);
+      const log = z => { if (process.env.RW_REELS_DEBUG) console.log('  [076]', JSON.stringify(z)); };
+      const saugt = () => A.p.evaluate(() => __rwMeld.some(t => /Blutegel trifft dich/.test(t) && /saugt/.test(t)));
+      log(await lage());
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; });   // nur die Mitschrift leeren (Spiel unverändert)
+      // Hook ab Bild 1: Blutegel groß (Sprite m_blutegel) + „Der Blutegel trinkt dein Blut.“ (5 Wörter), dazu sofort der erste Schuss
+      await A.zoom(19); await A.sag('', ''); await A.hook('/_sprites/m_blutegel.png', 'Kreatur der Woche #4', 'Der Blutegel trinkt dein Blut.'); await A.warte(500);
+      await A.start(); await A.schlag(); await A.warte(900);
+      await A.hook(null); await A.sag('Kreatur der Woche #4', 'Aussaugen: Er heilt sich an dir.');
+      // Warten (ohne Zuschlagen), bis der Egel trifft und saugt; dauert es länger, wird nur echte Wartezeit herausgeschnitten
+      let bis = Date.now() + 2500; while (Date.now() < bis && !(await saugt())) await A.warte(40);
+      if (!(await saugt())) { await A.pause(); bis = Date.now() + 20000; while (Date.now() < bis && !(await saugt())) await A.warte(30); await A.start(); }
+      if (!(await saugt())) throw new Error('Blutegel hat nicht gesaugt – neu aufnehmen');
+      log(await lage()); await A.warte(1900);
+      await A.p.evaluate(() => document.querySelector('#card [data-a=info]').click());   // Details im Kampf einblenden (ⓘ)
+      await A.sag(null, 'Lebt in Sumpf und Wasser.'); await A.warte(2300);   // nicht zuschlagen: der Egel hat nach zwei Treffern kaum noch Leben
+      await A.p.evaluate(() => { window.__rwMeld.length = 0; });
+      await A.sag(null, 'Beute: mit Glück Schuppenhaut.');
+      bis = Date.now() + 9000; while (Date.now() < bis && !(await lage()).weg) { await A.schlag(); await A.warte(120); }
+      const z = await lage(); log(z);
+      if (!z.weg || z.ohn) throw new Error('Blutegel nicht besiegt');
+      const meld = await A.p.evaluate(() => __rwMeld.slice()); log(meld);
+      if (!meld.some(t => /Blutegel besiegt/.test(t) && /Schuppenhaut/.test(t))) throw new Error('keine Schuppenhaut gefallen – neu aufnehmen');
+      await A.warte(2600);
+    } },
   // 068 Aus Ast und Stein #1: Ast, Kleiner Stein, Ranke sammeln → Holzfälleraxt herstellen (RECIPES axt: stock 3, stein 2, ranke 2) → Baum fällen (NODES.baum tool 'holz', drop holz).
   // Regel „Nur echte Kämpfe/Spielaktionen“ (Pascal, 28.12.2026): KEIN Spielwert wird gesetzt – kein Inventar, keine Energie, kein Zufall (kein T.rand).
   // Nur Klicks auf Spielknöpfe (Einsammeln, Herstellen). Ortswechsel zwischen Fundorten per setPos = dasselbe wie Tippen auf die Karte im Testmodus

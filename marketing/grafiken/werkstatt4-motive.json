@@ -1,0 +1,15 @@
+[
+  { "datei": "074_werkstatt4_heimat.jpg", "format": "post", "layout": "liste", "hintergrund": "assets/bg_login.jpg", "logo": true,
+    "kicker": "Werkstatt #4", "titel": "Um dein Zuhause bleibt es ruhig",
+    "punkte": [
+      {"icon": "✅", "text": "Heimatgebiet beim ersten echten GPS-Signal"},
+      {"icon": "✅", "text": "Nur grobe Region, keine genaue Position"},
+      {"icon": "✅", "text": "Daheim und nebenan: Gebietsstufe 1"},
+      {"icon": "✅", "text": "Weiter weg: stärkere Gegner"},
+      {"icon": "✅", "text": "Verlegen: alle 7 Tage, nur mit echtem GPS"}
+    ] },
+  { "datei": "075_story_frage_werkstatt4.jpg", "format": "story", "layout": "frage", "hintergrund": "assets/bg_chars.jpg", "logo": true,
+    "kicker": "Werkstatt · Deine Meinung", "titel": "Wo ziehst du lieber los?",
+    "text": "Antworte mit A oder B unter dem neuen Beitrag.",
+    "optionen": ["In der Nähe", "Weit draußen"] }
+]
