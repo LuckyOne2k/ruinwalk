@@ -9,8 +9,8 @@ freigegeben_von:
 freigegeben_am:
 bild: marketing/grafiken/entwuerfe/069_story_neu_im_feed_reel_ast_und_stein.jpg
 bild_url:
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2027-01-02 17:38 MEZ (16:38:33 UTC, autonom, instagram-story:18112796336526174)
+link: (Story, kein Permalink über /media; 24 h sichtbar, ID instagram-story:18112796336526174)
 ---
 
 ## Ziel

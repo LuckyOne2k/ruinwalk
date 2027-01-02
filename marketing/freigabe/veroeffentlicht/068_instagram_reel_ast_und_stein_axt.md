@@ -11,8 +11,8 @@ video: marketing/grafiken/entwuerfe/068_reel_ast_und_stein_axt.mp4
 video_url:
 vorschau_ms: 500
 bild: marketing/grafiken/entwuerfe/068_reel_ast_und_stein_axt_vorschau.jpg
-veroeffentlicht_am:
-link:
+veroeffentlicht_am: 2027-01-02 17:38 MEZ (16:38:17 UTC, autonom, instagram-reel:17988230991134907)
+link: https://www.instagram.com/reel/Dhs0sQEBXJr/
 ---
 
 ## Ziel
